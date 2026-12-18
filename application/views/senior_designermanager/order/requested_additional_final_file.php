@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+
+    <head>
+        
+        <?php 
+            $data['title'] = 'Senior Designer Manager :: Requested Additional Final File | Printadors';
+            $this->load->view('senior_designermanager/includes/head',$data); 
+        ?>
+        <link href="<?php echo base_url();?>assets/sweetalert/css/sweetalert.css" rel="stylesheet" type="text/css">
+        <script type="text/javascript" src="<?php echo base_url().'assets/sweetalert/js/sweet_alert.min.js';?>"></script>
+
+    </head>
+
+    
+    <body>
+        <?php
+            $this->load->view('google_analytics_body_tag'); 
+        ?>
+
+    <!-- <body data-layout="horizontal" data-topbar="colored"> -->
+
+        <!-- Begin page -->
+        <div id="layout-wrapper">
+
+            
+            <?php 
+                $this->load->view('senior_designermanager/includes/header'); 
+            ?>
+            <!-- ========== Left Sidebar Start ========== -->
+            <?php 
+                $data['page'] = 'requested_final_file';
+                $this->load->view('senior_designermanager/includes/sidebar',$data); 
+            ?>
+            <!-- Left Sidebar End -->
+            <!-- ============================================================== -->
+            <!-- Start right Content here -->
+            <!-- ============================================================== -->
+            <div class="main-content">
+
+                <div class="page-content">
+                    <div class="container-fluid">
+
+                        <!-- start page title -->
+                        <div class="row">
+                            <div class="col-12">
+                                <div class="page-title-box d-flex align-items-center justify-content-between">
+                                    <h4 class="mb-0">Requested Additional Final List</h4>
+
+                                    <div class="page-title-right">
+                                        <ol class="breadcrumb m-0">
+                                            <li class="breadcrumb-item"><a href="javascript: void(0);">Home</a></li>
+                                            <li class="breadcrumb-item active">Requested Additional Final List</li>
+                                        </ol>
+                                    </div>
+
+                                </div>
+                            </div>
+                        </div>
+                        <!-- end page title -->
+                        
+                        <div class="row">
+                            <div class="col-lg-12">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <div class="row">
+                                            <?php 
+                                                $info = $this->session->flashdata('info');
+                                                $error = $this->session->flashdata('error');
+                                                $message = $this->session->flashdata('message');
+                                            ?>
+                                            <?php 
+                                                if(isset($info) && !empty($info)){
+                                            ?>
+                                                    <div class="alert alert-success alert-dismissible fade show" role="alert">
+                                                        <i class="uil uil-check me-2"></i>
+                                                        <?php echo (isset($message) && !empty($message)) ? $message : $info; ?>
+                                                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">
+                                                        
+                                                        </button>
+                                                    </div>
+                                                
+                                            <?php
+                                                }
+                                            ?>
+
+                                            <?php 
+                                                if(isset($error) && !empty($error)){
+                                            ?>
+                                                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                                                        <i class="uil uil-exclamation-octagon me-2"></i>
+                                                        <?php echo (isset($message) && !empty($message)) ? $message : $info; ?>
+                                                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">
+                                                        
+                                                        </button>
+                                                    </div>
+                                            <?php
+                                                }
+                                            ?>
+        
+                                            <div class="table-responsive mb-4">
+                                                <table class="table table-centered datatable dt-responsive nowrap table-card-list" style="border-collapse: collapse; width: 100%;">
+                                                    <thead>
+                                                        <tr>
+                                                            <th>Sl No</th>
+                                                            <th>Order Details</th>
+                                                            <th>Message</th>
+                                                            <th>Request Date</th>
+                                                            <th>Status</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                    <?php 
+                                                        if($requested_final_file_list) { 
+                                                           $row=1;
+                                                           foreach($requested_final_file_list as $list) { 
+                                                    ?>
+                                                                <tr>
+                                                                    <td>
+                                                                        <?php echo $row++; ?>
+                                                                    </td>
+                                                                    <?php 
+                                                                        $order_details = $this->CommonModel->get_order_details($list->order_id); 
+                                                                    ?>
+                                                                    <td><a href="<?php echo base_url(); ?>seniordesignermanager/order_details?id=<?php echo $order_details->id; ?>"><?php echo ((isset($order_details->order_name) && !empty($order_details->order_name)) ? '#'.$order_details->id .' - '.$order_details->order_name : ''); ?></a></td>
+                                                                    
+                                                                    <td><?php echo ((isset($list->message) && !empty($list->message)) ? $list->message : ''); ?></td>
+                                                                    <td><?php echo ((isset($list->date_added) && !empty($list->date_added)) ? date("m-d-Y", strtotime($list->date_added)) : ''); ?></td>
+                                                                    <td><?php echo ((isset($list->status) && !empty($list->status)) ? "<span class='badge bg-success'>Uploaded</span>" : "<span class='badge bg-warning'>Yet to Upload</span>"); ?></td>
+                                                                </tr>
+                                                    <?php 
+                                                                // $row++; 
+                                                            } 
+                                                        }
+                                                    ?>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- end row -->
+
+                    </div> <!-- container-fluid -->
+                </div>
+                <!-- End Page-content -->
+
+                <?php 
+                    $this->load->view('senior_designermanager/includes/footer'); 
+                ?>
+            </div>
+            <!-- end main content-->
+
+        </div>
+        <!-- END layout-wrapper -->
+      
+        <!-- Right bar overlay-->
+        <div class="rightbar-overlay"></div>
+
+        <?php 
+            $this->load->view('senior_designermanager/includes/foot'); 
+        ?>
+
+    </body>
+    <script src="<?php echo base_url()."assets/global";?>/js/bootstrapValidator.min.js"></script>
+    <script type="text/javascript">
+        $( ".approve_decline" ).click(function() {
+           // alert(1);
+           var selected_option = $(this).val();
+           if(selected_option == 'approved'){
+              $('.assign_designer_data').css('display','block');
+           }else{
+              $('.assign_designer_data').css('display','none');
+           }
+        });
+
+        $(document).on('click',".update_status", function () {
+            var order_id = $(this).data('order');
+            var data_id = $(this).data('id');
+            var designer_id = $(this).data('designer');
+            // alert(designer_id);
+            if(typeof(data_id) != "undefined" && data_id !== null){
+                swal({
+                    title: "Are you sure?",
+                    text: "You want to update this status!",
+                    type: "warning",
+                    showCancelButton: true,
+                    confirmButtonColor: '#DD6B55',
+                    confirmButtonText: 'Yes, I am sure!',
+                    cancelButtonText: "No, cancel it!",
+                    closeOnConfirm: true,
+                    closeOnCancel: false
+                },
+                function(isConfirm) {
+                    if (isConfirm) {
+                        $('[name="order_id"]').val(order_id);
+                        $('[name="request_id"]').val(data_id);
+                        // $(".designers_list").children("option[value=" +designer_id + "]").hide();
+                        $('#statusModal').modal('show');
+                        $(".designers_list").children("option[value=" +designer_id + "]").hide();
+
+                    } else {
+                        swal({
+                           title: 'Cancelled!',
+                           timer: 1000,
+                           // text: 'This User has got ' + new_status + ' !',
+                           text:  "This order has got no changes",
+                           type: 'error'
+                        });
+                    }
+                });
+            }
+
+        });
+
+        $('.validate_fields').bootstrapValidator({
+            message: 'This value is not valid',
+            fields: {
+                status: {
+                    validators: {
+                        notEmpty: {
+                            message: 'This field is required'
+                        }
+                    }
+                },
+                designer_id: {
+                    validators: {
+                        notEmpty: {
+                            message: 'The field is required '
+                        },
+                    }
+                },
+                assign_comments: {
+                    validators: {
+                        notEmpty: {
+                            message: 'The field is required '
+                        },
+                    }
+                },
+            }
+        });
+    </script>
+</html>

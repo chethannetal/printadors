@@ -1,0 +1,36 @@
+/* Shared image preview. Pairs with js/lightbox.js */
+.np-lb{
+  width: min(92vw, 980px); max-height: 92vh; padding: 0; border: none;
+  background: transparent; color: #fff; overflow: visible;
+  font-family: 'Figtree', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+.np-lb::backdrop{ background: rgba(10, 12, 16, .88); backdrop-filter: blur(3px); }
+.np-lb[open]{ display: flex; flex-direction: column; gap: 10px; }
+
+.np-lb-bar{ display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; font-size: 13.5px; font-weight: 600; }
+.np-lb-actions{ display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.np-lb-open{ color: #fff; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.np-lb-close, .np-lb-nav{
+  display: flex; align-items: center; justify-content: center;
+  border: none; border-radius: 50%; background: rgba(255, 255, 255, .16); color: #fff; cursor: pointer;
+  transition: background-color .15s ease;
+}
+.np-lb-close{ width: 36px; height: 36px; }
+.np-lb-close:hover, .np-lb-nav:hover{ background: rgba(255, 255, 255, .3); }
+.np-lb-close:focus-visible, .np-lb-nav:focus-visible, .np-lb-open:focus-visible{ outline: 2px solid #fff; outline-offset: 2px; }
+
+.np-lb-stage{
+  position: relative; display: flex; align-items: center; justify-content: center;
+  min-height: 160px; border-radius: 12px; overflow: hidden;
+  background: repeating-conic-gradient(#20242c 0% 25%, #181b21 0% 50%) 0 0 / 20px 20px;
+}
+.np-lb-stage img{ display: block; max-width: 100%; max-height: calc(92vh - 140px); object-fit: contain; }
+.np-lb-nav{ position: absolute; top: 50%; width: 42px; height: 42px; transform: translateY(-50%); }
+.np-lb-prev{ left: 12px; }
+.np-lb-next{ right: 12px; }
+.np-lb [hidden]{ display: none !important; }
+
+.np-lb-cap{ display: flex; flex-direction: column; gap: 2px; margin: 0; font-size: 14px; }
+.np-lb-desc{ font-weight: 700; }
+.np-lb-name{ color: rgba(255, 255, 255, .72); font-size: 13px; overflow-wrap: anywhere; }
+.np-lb-desc:empty, .np-lb-name:empty{ display: none; }

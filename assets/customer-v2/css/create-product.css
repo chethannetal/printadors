@@ -1,0 +1,20 @@
+/* Create Product — fits the sheet-style form inside a dashboard card */
+.card .form-pad{ padding: 18px 20px 8px; }
+.card .section-title:first-of-type{ margin-top: 0; }
+.card-foot{
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  position: sticky;
+  bottom: 0;
+}
+
+@media (max-width: 560px){
+  .card .form-pad{ padding: 16px 16px 8px; }
+  .card-foot{ padding: 14px 16px; flex-direction: column-reverse; gap: 8px; }
+  .card-foot .btn{ width: 100%; }
+}

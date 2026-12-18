@@ -1,0 +1,151 @@
+<header id="page-topbar">
+    <?php
+        $user = $this->aauth->get_user();
+        $user_id = (isset($user->id) && !empty($user->id)) ? $user->id : '';
+    ?>
+    <div class="navbar-header">
+        <div class="d-flex">
+            <!-- LOGO -->
+            <div class="navbar-brand-box">
+                <a href="<?php echo base_url(); ?>admin/dashboard" class="logo logo-dark">
+                    <span class="logo-sm">
+                        <img src="<?php echo base_url(); ?>assets/minible/images/logo-sm.png" alt="" height="20">
+                    </span>
+                    <span class="logo-lg">
+                        <img src="<?php echo base_url(); ?>assets/minible/images/logo-dark.png" alt="" height="20">
+                    </span>
+                </a>
+
+                <a href="<?php echo base_url(); ?>admin/dashboard" class="logo logo-light">
+                    <span class="logo-sm">
+                        <img src="<?php echo base_url(); ?>assets/minible/images/logo-sm.png" alt="" height="20">
+                    </span>
+                    <span class="logo-lg">
+                        <img src="<?php echo base_url(); ?>assets/minible/images/logo-light.png" alt="" height="20">
+                    </span>
+                </a>
+            </div>
+
+            <button type="button" class="btn btn-sm px-3 font-size-16 header-item waves-effect vertical-menu-btn">
+                <i class="fa fa-fw fa-bars"></i>
+            </button>
+
+            <!-- App Search-->
+            <!-- <form class="app-search d-none d-lg-block">
+                <div class="position-relative">
+                    <input type="text" class="form-control" placeholder="Search...">
+                    <span class="uil-search"></span>
+                </div>
+            </form> -->
+        </div>
+
+        <div class="d-flex">
+
+            <div class="dropdown d-inline-block d-lg-none ms-2">
+                <button type="button" class="btn header-item noti-icon waves-effect" id="page-header-search-dropdown"
+                    data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                    <i class="uil-search"></i>
+                </button>
+                <div class="dropdown-menu dropdown-menu-lg dropdown-menu-end p-0"
+                    aria-labelledby="page-header-search-dropdown">
+        
+                    <form class="p-3">
+                        <div class="m-0">
+                            <div class="input-group">
+                                <input type="text" class="form-control" placeholder="Search ..." aria-label="Recipient's username">
+                                <div class="input-group-append">
+                                    <button class="btn btn-primary" type="submit"><i class="mdi mdi-magnify"></i></button>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="dropdown d-none d-lg-inline-block ms-1">
+                <button type="button" class="btn header-item noti-icon waves-effect" data-bs-toggle="fullscreen">
+                    <i class="uil-minus-path"></i>
+                </button>
+            </div>
+            <?php
+                $unread_notification = $this->AdminModel->get_admin_unread_notification();
+            ?>
+            <div class="dropdown d-inline-block">
+                <button type="button" class="btn header-item noti-icon waves-effect" id="page-header-notifications-dropdown"
+                    data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                    <i class="uil-bell"></i>
+                    <span class="badge bg-danger rounded-pill"><?php echo ($unread_notification) ? sprintf("%02d",count($unread_notification)) : 0 ;?></span>
+                </button>
+                <div class="dropdown-menu dropdown-menu-lg dropdown-menu-end p-0"
+                    aria-labelledby="page-header-notifications-dropdown">
+                    <div class="p-3">
+                        <div class="row align-items-center">
+                            <div class="col">
+                                <h5 class="m-0 font-size-16"> Notifications </h5>
+                            </div>
+                            <!-- <div class="col-auto">
+                                <a href="#!" class="small"> Mark all as read</a>
+                            </div> -->
+                        </div>
+                    </div>
+                    <div data-simplebar style="max-height: 230px;">
+                    <?php 
+                        $notification = $this->AdminModel->get_admin_unread_notification(10); 
+                        if($notification){
+                            foreach($notification as $noty){
+                    ?>
+                                <div class="d-flex align-items-start mb-3">
+                                    <div class="flex-shrink-0 me-3">
+                                        <div class="avatar-xs">
+                                            <span class="avatar-title bg-primary rounded-circle font-size-16">
+                                                <i class="uil-shopping-basket"></i>
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="flex-grow-1">
+                                        <h6 class="mb-1"><?php echo ((isset($noty->description) && !empty($noty->description)) ? $noty->description : ''); ?></h6>
+                                        <div class="font-size-12 text-muted">
+                                            <p class="mb-0"><i class="mdi mdi-clock-outline"></i><?php echo ((isset($noty->date_added) && !empty($noty->date_added)) ? date("m-d-Y", strtotime($noty->date_added)) : ''); ?></p>
+                                        </div>
+                                    </div>
+                                </div>
+                    <?php 
+                            } 
+                        } 
+                    ?>
+                    </div>
+                    <div class="p-2 border-top">
+                        <div class="d-grid">
+                            <a class="btn btn-sm btn-link font-size-14 text-center" href="<?php echo base_url(); ?>admin/notification">
+                                <i class="uil-arrow-circle-right me-1"></i> View More..
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dropdown d-inline-block">
+                <button type="button" class="btn header-item waves-effect" id="page-header-user-dropdown"
+                    data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                    <img class="rounded-circle header-profile-user" src="<?php echo ((isset($user->profile_icon) && !empty($user->profile_icon)) ? base_url().$user->profile_icon : base_url().'assets/minible/images/users/avatar-4.jpg'); ?>"
+                        alt="Header Avatar">
+                    <span class="d-none d-xl-inline-block ms-1 fw-medium font-size-15"><?php echo ((isset($user->fname) && !empty($user->fname)) ? $user->fname : 'Admin'); ?></span>
+                    <i class="uil-angle-down d-none d-xl-inline-block font-size-15"></i>
+                </button>
+                <div class="dropdown-menu dropdown-menu-end">
+                    <!-- item-->
+                    
+                    <a class="dropdown-item d-block" href="<?php echo base_url(); ?>admin/profile_settings"><i class="uil uil-cog font-size-18 align-middle me-1 text-muted"></i> <span class="align-middle">Profile Settings</span></a>
+                    <a class="dropdown-item" href="<?php echo base_url(); ?>logout"><i class="uil uil-sign-out-alt font-size-18 align-middle me-1 text-muted"></i> <span class="align-middle">Sign out</span></a>
+                </div>
+            </div>
+
+            <!-- <div class="dropdown d-inline-block">
+                <button type="button" class="btn header-item noti-icon right-bar-toggle waves-effect">
+                    <i class="uil-cog"></i>
+                </button>
+            </div> -->
+
+        </div>
+    </div>
+</header>

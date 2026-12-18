@@ -1,0 +1,14 @@
+<script src="<?php echo base_url(); ?>assets/frontend/js/jquery-3.6.0.min.js"></script>
+<script src="<?php echo base_url(); ?>assets/frontend/js/bootstrap.bundle.min.js"></script>
+<script src="<?php echo base_url(); ?>assets/frontend/js/swiper-bundle.min.js"></script>
+<script src="<?php echo base_url(); ?>assets/frontend/js/counter.js"></script>
+<script src="<?php echo base_url(); ?>assets/frontend/js/gsap.min.js"></script>
+<script src="<?php echo base_url(); ?>assets/frontend/js/ScrollTrigger.min.js"></script>
+<script src="<?php echo base_url(); ?>assets/frontend/js/ScrollToPlugin.min.js"></script>
+<script src="<?php echo base_url(); ?>assets/frontend/js/ScrollSmoother.min.js"></script>
+<script src="<?php echo base_url(); ?>assets/frontend/js/SplitText.min.js"></script>
+<script src="<?php echo base_url(); ?>assets/frontend/js/chroma.min.js"></script>
+<script src="<?php echo base_url(); ?>assets/frontend/js/mixitup.min.js"></script>
+<script src="<?php echo base_url(); ?>assets/frontend/js/vanilla-tilt.js"></script>
+<script src="<?php echo base_url(); ?>assets/frontend/js/jquery.meanmenu.min.js"></script>
+<script src="<?php echo base_url(); ?>assets/frontend/js/main.js"></script>

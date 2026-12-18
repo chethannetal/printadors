@@ -1,0 +1,214 @@
+/* Billing + settings pages (Invoices, Invoice, Payments, Profile settings).
+   Loaded after new-project.css (tokens, buttons, controls, switches) and, on list pages, orders.css. */
+
+.np-chip.bad{ background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.np-chip.vp-chip{ background: var(--field-bg); color: var(--ink-soft); border: 1px solid var(--line-strong); }
+
+.bl-h1{
+  margin: 8px 0 0; font-family: var(--np-display);
+  font-size: clamp(30px, 4.6vw, 44px); font-weight: 700; letter-spacing: -0.025em; line-height: 1.1;
+}
+.bl-lede{ margin: 6px 0 0; font-size: 14.5px; color: var(--muted); }
+
+/* Stat tiles above the lists */
+.bl-stats{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
+.bl-stat{ padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.bl-stat .k{ font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+.bl-stat .v{ margin-top: 4px; font-family: var(--np-display); font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+.bl-stat .s{ margin-top: 2px; font-size: 12.5px; color: var(--muted); }
+.bl-stat.warn .v{ color: var(--danger); }
+
+.bl-head{ display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 40px; }
+.bl-head h2{ margin: 0; font-family: var(--np-display); font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.bl-head p{ margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+.bl-head + .od-card, .bl-head + .bl-methods{ margin-top: 16px; }
+
+/* Payment methods */
+.bl-methods{ display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.bl-card{
+  display: flex; flex-direction: column; gap: 14px; padding: 16px 18px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+}
+.bl-card.is-default{ border-color: var(--np-teal); }
+.bl-card-top{ display: flex; align-items: center; gap: 12px; }
+.bl-brand{
+  display: flex; align-items: center; justify-content: center; width: 52px; height: 34px; flex: none;
+  border: 1px solid var(--line-strong); border-radius: 6px; background: var(--field-bg);
+  font-size: 10.5px; font-weight: 800; letter-spacing: .02em; color: var(--ink-soft); text-transform: uppercase;
+}
+.bl-card-main{ display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.bl-card-main b{ font-size: 15px; }
+.bl-card-main span{ font-size: 13px; color: var(--muted); }
+.bl-card-actions{ display: flex; gap: 8px; flex-wrap: wrap; }
+.bl-card-actions .np-btn:last-child:hover{ color: var(--danger); border-color: var(--danger); }
+.bl-nomethods{ padding: 24px; text-align: center; font-size: 14px; color: var(--muted); border: 1.5px dashed var(--line-strong); border-radius: 14px; }
+
+.bl-dialog{
+  width: min(92vw, 420px); padding: 22px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--panel); color: var(--ink); box-shadow: var(--shadow-panel);
+  font-family: 'Figtree', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+.bl-dialog::backdrop{ background: rgba(10, 12, 16, .55); }
+.bl-dialog h3{ margin: 0 0 6px; font-family: var(--np-display); font-size: 19px; }
+.bl-dialog p{ margin: 0; font-size: 14px; color: var(--ink-soft); }
+.bl-dialog-actions{ display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+/* Invoice detail */
+.bl-title{
+  margin: 0; padding: 6px 0 14px; font-family: var(--np-display);
+  font-size: clamp(30px, 4.6vw, 48px); font-weight: 700; letter-spacing: -0.025em; line-height: 1.1;
+  border-bottom: 2px solid var(--line-strong); overflow-wrap: anywhere;
+}
+.bl-meta{ display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; margin-top: 14px; font-size: 14px; color: var(--ink-soft); }
+.bl-meta .k{ margin-right: 6px; color: var(--muted); }
+
+.bl-paper{ margin-top: 28px; padding: 28px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.bl-parties{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.bl-parties h3{ margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.bl-parties p{ margin: 0; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.bl-parties a{ color: var(--np-teal); font-weight: 600; text-decoration: none; }
+.bl-parties a:hover{ text-decoration: underline; }
+
+.bl-lines{ width: 100%; margin-top: 28px; border-collapse: collapse; }
+.bl-lines th{
+  padding: 10px 0; text-align: left; font-size: 12.5px; font-weight: 700; color: var(--ink-soft);
+  border-bottom: 1px solid var(--line-strong);
+}
+.bl-lines td{ padding: 14px 0; font-size: 14.5px; border-bottom: 1px solid var(--line); }
+.bl-lines .num{ text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.bl-totals{ width: min(100%, 320px); margin: 18px 0 0 auto; display: grid; gap: 8px; }
+.bl-totals div{ display: flex; justify-content: space-between; gap: 16px; font-size: 14px; }
+.bl-totals dt{ color: var(--ink-soft); }
+.bl-totals dd{ margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bl-totals .total{ margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line-strong); font-size: 17px; }
+.bl-totals .total dt{ color: var(--ink); font-weight: 700; }
+.bl-totals .total dd{ font-weight: 700; }
+
+.bl-balance{ margin: 0 0 4px; font-family: var(--np-display); font-size: 34px; font-weight: 700; letter-spacing: -0.02em; }
+.bl-balance-note{ margin: 0 0 16px; font-size: 13.5px; color: var(--muted); }
+.bl-actions{ display: grid; gap: 8px; }
+.bl-actions .np-btn{ width: 100%; }
+.bl-history{ margin: 18px 0 0; padding: 16px 0 0; border-top: 1px solid var(--line); list-style: none; display: grid; gap: 12px; }
+.bl-history h3{ margin: 0 0 2px; font-size: 14px; }
+.bl-history li{ display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13.5px; }
+.bl-history li span:first-child{ display: flex; flex-direction: column; min-width: 0; }
+.bl-history small{ color: var(--muted); font-size: 12.5px; }
+.bl-history .amt{ display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-weight: 600; }
+.bl-notfound{ padding: 48px 20px; text-align: center; color: var(--muted); border: 1.5px dashed var(--line-strong); border-radius: 14px; margin-top: 28px; }
+.bl-notfound strong{ display: block; margin-bottom: 4px; font-size: 16px; color: var(--ink); }
+
+/* Profile settings */
+.pf-layout{ display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 40px; margin-top: 28px; align-items: start; }
+.pf-nav{ position: sticky; top: 84px; display: flex; flex-direction: column; gap: 2px; }
+.pf-nav a{
+  display: block; padding: 9px 12px; border-radius: 8px;
+  font-size: 14px; font-weight: 600; color: var(--ink-soft); text-decoration: none;
+}
+.pf-nav a:hover{ background: var(--field-bg); color: var(--ink); }
+.pf-nav a[aria-current="true"]{ background: var(--np-teal-soft); color: var(--np-teal); }
+.pf-main{ display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+.pf-card{ background: var(--panel); border: 1px solid var(--line); border-radius: 14px; scroll-margin-top: 90px; }
+.pf-head{ padding: 20px 22px 0; }
+.pf-head h2{ margin: 0; font-family: var(--np-display); font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.pf-head p{ margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+.pf-body{ padding: 20px 22px; }
+.pf-foot{ display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 14px 22px; border-top: 1px solid var(--line); }
+.pf-grid{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.pf-grid .full{ grid-column: 1 / -1; }
+.pf-contact-hint{ display: block; margin-top: 6px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+
+.pf-photo{ display: flex; align-items: center; gap: 18px; margin-bottom: 22px; }
+.pf-avatar{
+  display: flex; align-items: center; justify-content: center; flex: none; overflow: hidden;
+  width: 88px; height: 88px; border-radius: 50%; background: var(--accent); color: var(--accent-ink);
+  font-family: var(--np-display); font-size: 30px; font-weight: 700; text-transform: uppercase;
+}
+.pf-avatar img{ display: block; width: 100%; height: 100%; object-fit: cover; }
+.pf-photo-actions{ display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.pf-photo-actions .row{ display: flex; gap: 8px; flex-wrap: wrap; }
+.pf-photo-actions small{ font-size: 12.5px; color: var(--muted); }
+.pf-photo input[type="file"]{ position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+.pf-switches{ display: grid; gap: 10px; }
+.pf-strength{ height: 4px; margin-top: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.pf-strength span{ display: block; width: 0; height: 100%; background: var(--danger); transition: width .2s ease, background-color .2s ease; }
+.pf-hint{ margin: 6px 0 0; font-size: 12.5px; color: var(--muted); }
+
+/* Subscription */
+.subscription-page{ padding-top: 30px; }
+.subscription-heading{ display: flex; justify-content: space-between; gap: 20px; }
+.subscription-eyebrow{ margin: 0 0 8px; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .12em; }
+.subscription-current{
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px 24px; align-items: center;
+  margin-top: 26px; padding: 22px 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel);
+}
+.subscription-current-main{ display: flex; align-items: center; gap: 16px; min-width: 0; }
+.subscription-plan-icon{ display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 14px; background: var(--accent-soft); color: var(--accent); font-size: 22px; }
+.subscription-current .subscription-eyebrow{ display: flex; align-items: center; gap: 10px; }
+.subscription-status,.subscription-plan-current{ padding: 4px 9px; border-radius: 999px; background: var(--confirm-soft); color: var(--confirm); font-size: 10px; letter-spacing: .02em; }
+.subscription-current h2{ margin: 0; font-family: var(--np-display); font-size: 22px; letter-spacing: -.02em; }
+.subscription-current-main > div > p:last-child{ margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.subscription-current-side{ display: grid; justify-items: end; gap: 12px; }
+.subscription-current-price{ display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.subscription-current-price strong{ font-family: var(--np-display); font-size: 30px; letter-spacing: -.03em; }
+.subscription-current-price span,.subscription-plan-price span{ color: var(--muted); font-size: 13px; }
+.subscription-status.is-canceled{ background: var(--field-bg); color: var(--muted); }
+.subscription-cancel-confirm{ background: var(--danger); color: #fff; }
+.subscription-cancel-confirm:hover{ opacity: .88; }
+.subscription-details{ display: flex; gap: 32px; grid-column: 1 / -1; margin: 0; padding-top: 16px; border-top: 1px solid var(--line); }
+.subscription-details div{ display: grid; gap: 4px; }
+.subscription-details dt{ color: var(--muted); font-size: 11.5px; }
+.subscription-details dd{ margin: 0; font-size: 13px; font-weight: 600; }
+.subscription-plans-heading{ display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-top: 38px; }
+.subscription-plans-heading h2{ margin: 0; font-family: var(--np-display); font-size: 22px; letter-spacing: -.02em; }
+.subscription-plans-heading p{ margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.subscription-demo-note{ padding: 7px 10px; border-radius: 8px; background: var(--field-bg); color: var(--muted); font-size: 11.5px; }
+.subscription-plans{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+.subscription-plan{ position: relative; display: flex; flex-direction: column; min-width: 0; padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+.subscription-plan.is-current{ border-color: var(--accent); }
+.subscription-plan.is-featured{ border-color: var(--np-teal); box-shadow: 0 12px 30px rgba(49, 94, 65, .08); }
+.subscription-popular{ position: absolute; top: -10px; right: 18px; padding: 5px 9px; border-radius: 999px; background: var(--np-teal); color: var(--accent-ink); font-size: 9px; font-weight: 800; letter-spacing: .08em; }
+.subscription-plan-top{ display: flex; justify-content: space-between; align-items: center; min-height: 23px; }
+.subscription-plan-number{ color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; }
+.subscription-plan h3{ margin: 14px 0 0; font-family: var(--np-display); font-size: 21px; }
+.subscription-plan-description{ min-height: 40px; margin: 6px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+.subscription-plan-price{ display: flex; align-items: baseline; gap: 5px; margin: 20px 0; padding-bottom: 17px; border-bottom: 1px solid var(--line); }
+.subscription-plan-price strong{ font-family: var(--np-display); font-size: 32px; letter-spacing: -.04em; }
+.subscription-plan ul{ display: grid; gap: 12px; margin: 0 0 22px; padding: 0; list-style: none; }
+.subscription-plan li{ display: flex; gap: 9px; color: var(--ink-soft); font-size: 12.5px; line-height: 1.4; }
+.subscription-plan li span{ color: var(--accent); font-weight: 800; }
+.subscription-plan > .np-btn{ width: 100%; margin-top: auto; }
+.subscription-plan > .np-btn:disabled{ opacity: .8; cursor: default; }
+
+@media (max-width: 999px){
+  .bl-parties{ grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf-layout{ grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .pf-nav{ position: static; flex-direction: row; overflow-x: auto; gap: 6px; padding-bottom: 4px; }
+  .pf-nav a{ flex: none; border: 1px solid var(--line-strong); border-radius: 999px; padding: 7px 14px; }
+  .pf-nav a[aria-current="true"]{ border-color: var(--np-teal); }
+  .subscription-plans{ grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px){
+  .bl-stats{ grid-template-columns: minmax(0, 1fr); }
+  .bl-paper{ padding: 20px 18px; }
+  .bl-parties{ grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .pf-grid{ grid-template-columns: minmax(0, 1fr); }
+  .pf-body, .pf-head{ padding-left: 18px; padding-right: 18px; }
+  .pf-foot{ padding: 14px 18px; }
+  .pf-foot .np-btn{ width: 100%; }
+  .subscription-page{ padding-top: 20px; }
+  .subscription-current{ padding: 18px; }
+  .subscription-current-side{ justify-items: start; }
+  .subscription-plans{ grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .subscription-plan-description{ min-height: 0; }
+}
+
+@media print{
+  .topnav, .scrim, .np-back, .np-rail, #toast, .pm{ display: none !important; }
+  body.dash{ background: #fff; }
+  .np{ padding: 0; max-width: none; }
+  .np-layout{ display: block; }
+  .bl-paper{ border: none; padding: 0; margin-top: 16px; }
+}
