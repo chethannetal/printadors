@@ -106,6 +106,72 @@ class Customer extends CI_Controller{
     if (!$order || (int) $order->customer_user_id !== (int) $this->aauth->get_user_id()) { return false; }
     return $order;
   }
+  /** What a draft costs at checkout; the same rule save_order() uses to pick the amount. */
+  private function _draft_payable($temp, $customer){
+    $subscribed = !empty($customer->subscribed) && $customer->subscribed == 1;
+    return round((float) ($subscribed ? $temp->priority_total : $temp->grand_total), 2);
+  }
+
+  /** An existing order can be made a rush order while it waits for a designer and is not one already. */
+  private function _can_rush($order){
+    return $order && $order->stage_status === 'pending_for_assign' && (int) $order->is_rush_order !== 1;
+  }
+
+  /**
+   * v2 payment page (customer_v2/payment) for both rush payments:
+   *   'draft' – a new order with rush items, from save_order()  → create_payment / update_payment
+   *   'rush'  – making an existing order a rush order            → create_rush_order_payment / update_rush_order_payment
+   */
+  private function _payment_v2($kind, $id){
+    $this->load->helper('portal');
+    $base = base_url();
+    $customer = $this->CustomerModel->get_customer_details();
+    $subscribed = !empty($customer->subscribed) && $customer->subscribed == 1;
+    $lines = array();
+    if ($kind === 'draft') {
+      $temp = $this->CommonModel->get_order_temporary_data($id);
+      $amount = $this->_draft_payable($temp, $customer);
+      $rows = $this->CommonModel->get_order_details_temporary_data($id);
+      if ($rows) {
+        foreach ($rows as $d) {
+          $fee = $subscribed ? (float) $d->priority_charge : (float) $d->total;
+          if ($subscribed && $fee <= 0) { continue; }
+          $lines[] = array('name' => (string) $d->order_name, 'note' => $subscribed ? 'Rush order charge' : (!empty($d->is_rush_order) ? 'Includes rush order' : ''), 'amount' => $fee);
+        }
+      }
+      $data = array(
+        'heading'  => $subscribed ? 'Pay the rush order charge' : 'Pay for your order',
+        'lede'     => $subscribed ? 'Design work is included in your plan. You only pay for the faster turnaround. Your order is created as soon as the payment goes through.' : 'Your order is created as soon as the payment goes through.',
+        'project'  => (string) $temp->order_name,
+        'create'   => $base . 'customer/create_payment',
+        'payload'  => array('temp_data_id' => (int) $id, 'order_id' => (int) $id),
+        'return'   => $base . 'customer/update_payment?order_temp_id=' . rawurlencode(base64_encode((string) $id)),
+        'back'     => $base . 'customer/preview_order?id=' . (int) $id,
+        'back_label' => 'Back to review',
+      );
+    } else {
+      $order = $this->CommonModel->get_order_details($id);
+      $amount = (float) $this->aauth->get_system_var('rush_order_amount');
+      $lines[] = array('name' => (string) $order->order_name, 'note' => 'Rush order fee · Order #' . (int) $id, 'amount' => $amount);
+      $data = array(
+        'heading'  => 'Make this a rush order',
+        'lede'     => 'Pay the rush fee and your order moves to the front of the queue with a faster turnaround.',
+        'project'  => (string) $order->order_name,
+        'create'   => $base . 'customer/create_rush_order_payment',
+        'payload'  => array('order_id' => (int) $id),
+        'return'   => $base . 'customer/update_rush_order_payment?order_id=' . rawurlencode(base64_encode((string) $id)),
+        'back'     => $base . 'customer/order_details?id=' . (int) $id,
+        'back_label' => 'Back to order',
+      );
+    }
+    $data['kind'] = $kind;
+    $data['amount'] = $amount;
+    $data['lines'] = $lines;
+    $data['email'] = !empty($customer->email_id) ? (string) $customer->email_id : '';
+    $data['stripe_key'] = $this->stripe_publishable_key;
+    $this->load->view('customer_v2/payment', $data);
+  }
+
   private function _owned_temp_order($order_temporary_id){
     $order_temporary_id = (int) $order_temporary_id;
     $temp = $order_temporary_id ? $this->CommonModel->get_order_temporary_data($order_temporary_id) : null;
@@ -837,7 +903,76 @@ class Customer extends CI_Controller{
   public function preview_order(){
     $this->check_login();
     if (!$this->_owned_temp_order($this->input->get('id'))) { show_404(); }
-    $this->load->view('customernew/order/order_step/preview_order');
+    // New design (assets/customer-v2). Previous design: 'customernew/order/order_step/preview_order'.
+    $this->_preview_order_v2((int) $this->input->get('id'));
+  }
+
+  /** Builds the v2 order review page (customer_v2/preview_order) for a draft the customer owns. */
+  private function _preview_order_v2($temp_id){
+    $this->load->helper('portal');
+    $order = $this->CommonModel->get_order_temporary_data($temp_id);
+    $customer = $this->CustomerModel->get_customer_details();
+    $subscribed = !empty($customer->subscribed) && $customer->subscribed == 1;
+    $name_of = function ($id) { return $id ? (string) $this->CommonModel->get_data_name_by_id($id) : ''; };
+
+    $items = array();
+    $rows = $this->CommonModel->get_order_details_temporary_data($temp_id);
+    if ($rows) {
+      foreach ($rows as $d) {
+        $cat = $d->category ? $this->CommonModel->get_category_details($d->category) : null;
+        $sub = $d->sub_category ? $this->CommonModel->get_sub_category_details($d->sub_category) : null;
+        $outputs = array();
+        foreach (($d->output_file ? explode(', ', $d->output_file) : array()) as $v) {
+          if ($v) { $outputs[] = strtoupper($name_of($v)); }
+        }
+        $files = array();
+        $atts = $this->CommonModel->get_order_temporary_attachments('order', $d->id);
+        if ($atts) {
+          foreach ($atts as $a) {
+            $f = pt_file_links($a->path);
+            if ($f) { $files[] = array('file' => $f, 'description' => (string) $a->description); }
+          }
+        }
+        $due = !empty($d->due_date_by_customer) ? $d->due_date_by_customer : (!empty($d->due_date) ? $d->due_date : '');
+        $items[] = array(
+          'name'        => (string) $d->order_name,
+          'category'    => ($cat ? $cat->name : '') . (($cat && $sub) ? ' › ' : '') . ($sub ? $sub->name : ''),
+          'outputs'     => array_values(array_filter($outputs)),
+          'rush'        => !empty($d->is_rush_order),
+          'rush_fee'    => (float) $d->priority_charge,
+          'dimensions'  => !empty($d->sizes) ? trim($d->width . ' × ' . $d->height . ' ' . $d->sizes) : '',
+          'medium'      => $name_of($d->medium),
+          'style'       => $name_of($d->style),
+          'orientation' => $name_of($d->orientation),
+          // Same as before: the due date is shown to subscribers only.
+          'due'         => $subscribed ? $due : '',
+          'description' => pt_safe_html($d->description),
+          'files'       => $files,
+        );
+      }
+    }
+
+    $rush_total = $order ? (float) $order->priority_total : 0.0;
+    // Same three outcomes as the previous page's buttons.
+    if ($subscribed && $rush_total > 0) {
+      $submit = array('url' => 'customer/save_order', 'label' => 'Pay $' . number_format($rush_total, 2), 'note' => 'You pay the rush order charge on the next screen. Design work is included in your plan.');
+    } elseif ($subscribed) {
+      $submit = array('url' => 'customer/save_order', 'label' => 'Submit order', 'note' => 'Design work is included in your plan, so there is nothing to pay.');
+    } else {
+      $submit = array('url' => 'customer/save_pay_as_you_go_order', 'label' => 'Request a quote', 'note' => 'We review your project and send you a quotation. You pay only after you accept it.');
+    }
+    $submit['url'] = base_url() . $submit['url'] . '?id=' . $temp_id;
+
+    $data['temp_id'] = $temp_id;
+    $data['project'] = $order ? (string) $order->order_name : '';
+    $data['ai_tool'] = $order && $order->ai_tool == 1;
+    $data['items'] = $items;
+    $data['subscribed'] = $subscribed;
+    $data['rush_total'] = $rush_total;
+    $data['submit'] = $submit;
+    $data['edit_url'] = base_url() . 'customer/manage_order?id=' . $temp_id;
+    $data['back_url'] = base_url() . 'customer/' . ($subscribed ? 'pending_orders' : 'quotation');
+    $this->load->view('customer_v2/preview_order', $data);
   }
 
   public function save_order(){
@@ -869,7 +1004,8 @@ class Customer extends CI_Controller{
         $data['stripe_secret_key'] = $this->stripe_secret_key;
         $data['stripe_publishable_key'] = $this->stripe_publishable_key;
         $data['amount'] = $order_temporary_data->priority_total;
-        $this->load->view('customernew/order/order_step/pay_as_go_checkout',$data);
+        // New design (assets/customer-v2). Previous design: 'customernew/order/order_step/pay_as_go_checkout'.
+        $this->_payment_v2('draft', (int) $order_temporary_id);
 
       }else{
         $order_temporary_data = $this->CommonModel->get_order_temporary_data($order_temp_id);
@@ -1063,7 +1199,8 @@ class Customer extends CI_Controller{
       $data['stripe_secret_key'] = $this->stripe_secret_key;
       $data['stripe_publishable_key'] = $this->stripe_publishable_key;
       $data['amount'] = $order_temporary_data->grand_total;
-      $this->load->view('customernew/order/order_step/pay_as_go_checkout',$data);
+      // New design (assets/customer-v2). Previous design: 'customernew/order/order_step/pay_as_go_checkout'.
+      $this->_payment_v2('draft', (int) $order_temporary_id);
     }
 
 
@@ -1222,15 +1359,22 @@ class Customer extends CI_Controller{
       // print_r($jsonObj->items);
       // echo $jsonObj->items[0]->invoice_id;
       // echo "</pre>";
-      $customer_email = $jsonObj->items[0]->email;
-      $customer_id = $jsonObj->items[0]->customer_id;
-      $order_id = $jsonObj->items[0]->order_id;
-      $amount = $jsonObj->items[0]->amount;
-      $temp_data_id = $jsonObj->items[0]->temp_data_id;
-      // die();
+      $item = (isset($jsonObj->items[0]) && is_object($jsonObj->items[0])) ? $jsonObj->items[0] : new stdClass();
+      $temp_data_id = isset($item->temp_data_id) ? (int) $item->temp_data_id : 0;
 
-
+      // Who pays, for which draft and how much are decided here, not by the browser
+      // (these used to be taken from the request).
+      $owned_temp = $this->_owned_temp_order($temp_data_id);
       $customer_information = $this->CustomerModel->get_customer_details();
+      $amount = $owned_temp ? $this->_draft_payable($owned_temp, $customer_information) : 0;
+      if (!$owned_temp || empty($customer_information->id) || $amount <= 0) {
+        http_response_code(400);
+        echo json_encode(['error' => 'This order has nothing to pay. Please go back and review it.']);
+        return;
+      }
+      $customer_id = $customer_information->id;
+      $customer_email = !empty($customer_information->email_id) ? $customer_information->email_id : (isset($item->email) ? $item->email : '');
+      $order_id = $temp_data_id; // the intent description is read back as the draft id in update_payment()
 
       // $stripe_customer_id = (isset($customer_information->stripe_customer_id) && !empty($customer_information->stripe_customer_id)) ? $customer_information->stripe_customer_id : '';
 
@@ -1279,9 +1423,14 @@ class Customer extends CI_Controller{
 
       if(isset($temp_order_data->payment_intent_id) && !empty($temp_order_data->payment_intent_id)){
         $paymentIntent = \Stripe\PaymentIntent::retrieve($temp_order_data->payment_intent_id);
+        // The draft may have changed since this intent was made (e.g. a rush item added); keep the amount in step.
+        $cents = (int) round($amount * 100);
+        if ((int) $paymentIntent->amount !== $cents && in_array($paymentIntent->status, array('requires_payment_method', 'requires_confirmation', 'requires_action'), true)) {
+          $paymentIntent = \Stripe\PaymentIntent::update($paymentIntent->id, array('amount' => $cents));
+        }
       }else{
         $paymentIntent = \Stripe\PaymentIntent::create([
-            'amount' => $amount*100, //calculateOrderAmount($jsonObj->items),
+            'amount' => (int) round($amount * 100),
             'currency' => 'usd',
             'automatic_payment_methods' => [
                 'enabled' => true,
@@ -1308,6 +1457,10 @@ class Customer extends CI_Controller{
 
       echo json_encode($output);
     } catch (Error $e) {
+        http_response_code(500);
+        echo json_encode(['error' => $e->getMessage()]);
+    } catch (\Exception $e) {
+        // Stripe errors (declined set-up, bad key, network) as JSON so the page can show them.
         http_response_code(500);
         echo json_encode(['error' => $e->getMessage()]);
     }
@@ -1771,32 +1924,116 @@ class Customer extends CI_Controller{
 
   public function approveDesign($order_id, $verification_code=FALSE,$approval_design_id=FALSE){
     $this->check_login();
-    // echo "oreder = $order_id, code = $verification_code, design id = $approval_design_id ";
-    $query = $this->db->where('id', $approval_design_id);
-    $query = $this->db->where('order_id', $order_id);
-    if($verification_code){
-      $query = $this->db->where('verification_code', $verification_code);
-    }
-    $query = $this->db->get('approval_design');
-
-    // if ($query->num_rows() > 0) {
-    //  $update_approval_design_data['verification_code'] = '';
-    //  $this->UserModel->update_data($approval_design_id,'approval_design',$update_approval_design_data);
-    // }else{
-    //  $data['approve_decline_action_display'] = 'no';
-    // }
+    // Customers may only open design reviews for their own orders (the review must belong to the order).
+    $approval = $this->_owned_approval($order_id, $approval_design_id);
+    if (!$approval) { show_404(); }
+    $order_id = (int) $order_id;
+    $approval_design_id = (int) $approval_design_id;
     $data['order_id'] = $order_id;
     $data['order_details'] = $this->CommonModel->get_order_details($order_id);
     $data['customer_details'] = $this->CustomerModel->get_customer_details();
-    $data['designer_design_data'] = $this->CommonModel->get_designer_design_file($order_id);
-    $data['order_design_data'] = ($order_id) ? $this->CommonModel->get_order_designs_by_approval_design_id($approval_design_id,'order') : '';
+    $data['order_design_data'] = $this->CommonModel->get_order_designs_by_approval_design_id($approval_design_id,'order');
     $data['approval_design_id'] = $approval_design_id;
-    $this->load->view('customernew/order/approval_design', $data);
+    $data['approval'] = $approval;
+    // New design (assets/customer-v2). Previous design: 'customernew/order/approval_design'.
+    $this->_approval_v2($data);
+  }
+
+  /** Approval-design row for one of the logged-in customer's orders, or false. */
+  private function _owned_approval($order_id, $approval_design_id){
+    $approval_design_id = (int) $approval_design_id;
+    if (!$approval_design_id || !$this->_owned_order($order_id)) { return false; }
+    $approval = $this->CommonModel->get_approval_design_details($approval_design_id);
+    if (!$approval || (int) $approval->order_id !== (int) $order_id) { return false; }
+    return $approval;
+  }
+
+  /**
+   * Checks a POST to approve_decline_order_design / approve_decline_all_order_design:
+   * the order, the review and every posted design must belong to the logged-in customer,
+   * and the fields the form requires (comment, signature, terms) must be filled in.
+   */
+  private function _approval_post_guard($all){
+    $order_id = (int) $this->input->post('order_id');
+    $approval_design_id = (int) $this->input->post('approval_design_id');
+    if (!$this->_owned_approval($order_id, $approval_design_id)) { show_404(); }
+
+    $rows = $this->CommonModel->get_order_designs_by_approval_design_id($approval_design_id, 'order');
+    $allowed = array();
+    if ($rows) { foreach ($rows as $r) { $allowed[] = (int) $r->id; } }
+    $raw = (string) $this->input->post('orderdesignid');
+    $ids = $all ? array_filter(array_map('intval', explode(',', $raw))) : array((int) $raw);
+    if (!$ids) { show_404(); }
+    foreach ($ids as $id) { if (!in_array($id, $allowed, true)) { show_404(); } }
+
+    $action = $this->input->post('action');
+    $comment = $action === 'approve' ? $this->input->post('approve_design_description') : $this->input->post('decline_design_description');
+    $problem = '';
+    if ($action !== 'approve' && $action !== 'decline') { $problem = 'Choose whether to approve or decline the design.'; }
+    elseif (trim((string) $comment) === '') { $problem = 'Please add a comment.'; }
+    elseif (trim((string) $this->input->post('customer_signature')) === '') { $problem = 'Please type your name as your signature.'; }
+    elseif (!$this->input->post('agree_terms')) { $problem = 'Please agree to the Terms & Conditions.'; }
+    if ($problem) {
+      $this->session->set_flashdata('error', 1);
+      $this->session->set_flashdata('message', $problem);
+      redirect("customer/approveDesign/$order_id/0/$approval_design_id");
+    }
+  }
+
+  /** Builds the v2 design approval page (customer_v2/approval). */
+  private function _approval_v2($data){
+    $this->load->helper('portal');
+    $a = $data['approval'];
+    $o = $data['order_details'];
+    $review = strtolower((string) $a->approval_status);
+    $designs = array();
+    $statuses = array();
+    if (!empty($data['order_design_data'])) {
+      foreach ($data['order_design_data'] as $d) {
+        $status = strtolower((string) $d->approval_status);
+        $statuses[] = $status;
+        $designs[] = array(
+          'id'       => (int) $d->id,
+          'file'     => pt_file_links($d->path),
+          'link'     => !empty($d->attachment_link) ? $this->CommonModel->fix_url($d->attachment_link) : '',
+          'note'     => (string) $d->description,
+          'status'   => $status,
+          'reason'   => $status !== 'pending' ? (string) $d->reason : '',
+          'declined' => pt_file_links($d->declined_path),
+          'withdraw' => (string) $d->withdraw_reason,
+          'date'     => (string) $d->date,
+          // Same rule as before: a design can be answered while it is pending (a withdrawn review is refused by the handler).
+          'can_act'  => $status === 'pending' && $review !== 'withdraw',
+        );
+      }
+    }
+    $has_pending = in_array('pending', $statuses, true);
+    $has_approved = in_array('approved', $statuses, true);
+    $has_declined = in_array('declined', $statuses, true);
+    // Same rule as before for "Approve all" / "Decline all": only while the order awaits approval, and not after mixed answers.
+    $bulk_open = $has_pending && $review !== 'withdraw' && strtolower((string) $o->approval_status) === 'pending' && !($has_approved && $has_declined);
+    $data['bulk'] = array(
+      'approve' => $bulk_open && !$has_declined,
+      'decline' => $bulk_open && !$has_approved,
+      'ids'     => implode(', ', array_map(function ($d) { return $d['id']; }, $designs)),
+    );
+    $data['designs'] = $designs;
+    $data['counts'] = array_count_values($statuses);
+    $data['review'] = array(
+      'status'   => $review,
+      'sent'     => (string) $a->date_added,
+      'answered' => !empty($a->date_approved) ? (string) $a->date_approved : (!empty($a->date_declined) ? (string) $a->date_declined : ''),
+      'withdraw' => (string) $a->withdraw_reason,
+    );
+    $data['signature'] = trim(((string) $o->first_name) . ' ' . ((string) $o->last_name));
+    $data['title'] = 'Review designs · ' . (!empty($o->order_name) ? $o->order_name : 'Order #' . $o->id) . ' | Printadors';
+    $this->load->view('customer_v2/approval', $data);
   }
 
   public function approve_decline_order_design(){
     $this->check_login();
     if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+      $this->_approval_post_guard(false);
       $action = $this->input->post('action');
 
       $order_id = $this->input->post('order_id');
@@ -2862,14 +3099,15 @@ class Customer extends CI_Controller{
   public function make_rush_order(){
     $this->check_login();
     $order_id = $this->input->get('id');
-    if (!$this->_owned_order($order_id)) { show_404(); }
-    $data['order_data'] = $this->CommonModel->get_order_details($order_id);
-    $data['customer_details'] = $this->CustomerModel->get_customer_details();
-    $data['amount'] = $this->aauth->get_system_var('rush_order_amount');
-    $data['order_id'] = $order_id;
-    $data['stripe_secret_key'] = $this->stripe_secret_key;
-    $data['stripe_publishable_key'] = $this->stripe_publishable_key;
-    $this->load->view('customernew/order/make_rush_order_checkout',$data);
+    $order = $this->_owned_order($order_id);
+    if (!$order) { show_404(); }
+    if (!$this->_can_rush($order)) {
+      $this->session->set_flashdata('error', 1);
+      $this->session->set_flashdata('message', (int) $order->is_rush_order === 1 ? 'This order is already a rush order.' : 'Only orders that are waiting for a designer can be made rush orders.');
+      redirect('customer/order_details?id=' . (int) $order_id);
+    }
+    // New design (assets/customer-v2). Previous design: 'customernew/order/make_rush_order_checkout'.
+    $this->_payment_v2('rush', (int) $order_id);
   }
 
   public function create_rush_order_payment(){
@@ -2884,13 +3122,21 @@ class Customer extends CI_Controller{
       $jsonStr = file_get_contents('php://input');
       $jsonObj = json_decode($jsonStr);
 
-      $customer_email = $jsonObj->items[0]->email;
-      $customer_id = $jsonObj->items[0]->customer_id;
-      $order_id = $jsonObj->items[0]->order_id;
-      $amount = $jsonObj->items[0]->amount;
-      // die();
+      $item = (isset($jsonObj->items[0]) && is_object($jsonObj->items[0])) ? $jsonObj->items[0] : new stdClass();
+      $order_id = isset($item->order_id) ? (int) $item->order_id : 0;
 
+      // The order must be the customer's own and still eligible, and the fee comes from
+      // the system setting (these used to be taken from the request).
+      $owned_order = $this->_owned_order($order_id);
       $customer_information = $this->CustomerModel->get_customer_details();
+      $amount = (float) $this->aauth->get_system_var('rush_order_amount');
+      if (!$owned_order || !$this->_can_rush($owned_order) || empty($customer_information->id) || $amount <= 0) {
+        http_response_code(400);
+        echo json_encode(['error' => 'This order can no longer be made a rush order.']);
+        return;
+      }
+      $customer_id = $customer_information->id;
+      $customer_email = !empty($customer_information->email_id) ? $customer_information->email_id : (isset($item->email) ? $item->email : '');
 
       // $stripe_customer_id = (isset($customer_information->stripe_customer_id) && !empty($customer_information->stripe_customer_id)) ? $customer_information->stripe_customer_id : '';
       $stripe_customer_id = (isset($customer_information->stripe_payment_intent_customer_id) && !empty($customer_information->stripe_payment_intent_customer_id)) ? $customer_information->stripe_payment_intent_customer_id : '';
@@ -2945,7 +3191,7 @@ class Customer extends CI_Controller{
 
       // Create a PaymentIntent with amount and currency
       $paymentIntent = \Stripe\PaymentIntent::create([
-          'amount' => $amount*100, //calculateOrderAmount($jsonObj->items),
+          'amount' => (int) round($amount * 100),
           'currency' => 'usd',
           'automatic_payment_methods' => [
               'enabled' => true,
@@ -2970,6 +3216,10 @@ class Customer extends CI_Controller{
 
       echo json_encode($output);
     } catch (Error $e) {
+        http_response_code(500);
+        echo json_encode(['error' => $e->getMessage()]);
+    } catch (\Exception $e) {
+        // Stripe errors (declined set-up, bad key, network) as JSON so the page can show them.
         http_response_code(500);
         echo json_encode(['error' => $e->getMessage()]);
     }
@@ -3985,22 +4235,55 @@ class Customer extends CI_Controller{
 
   public function edit_order(){
     $this->check_login();
-    $order_id = $this->input->get('id');
-    if (!$this->_owned_order($order_id)) { show_404(); }
+    // The order id comes from the URL; a posted order_id must be the same order (it used to be trusted on its own).
+    $order_id = (int) $this->input->get('id');
+    if (!$order_id && $_SERVER['REQUEST_METHOD'] == 'POST') { $order_id = (int) $this->input->post('order_id'); }
+    if ($_SERVER['REQUEST_METHOD'] == 'POST' && (int) $this->input->post('order_id') && (int) $this->input->post('order_id') !== $order_id) { show_404(); }
+    $order = $this->_owned_order($order_id);
+    if (!$order) { show_404(); }
+    // Orders can be edited only until a designer is assigned (the same rule as the Edit button).
+    if ($order->stage_status !== 'pending_for_assign') {
+      $this->session->set_flashdata('error', 1);
+      $this->session->set_flashdata('message', 'This order can no longer be edited because a designer is already working on it. Add a note instead.');
+      redirect('customer/order_details?id=' . $order_id);
+    }
     $data['customer_details'] = $this->CustomerModel->get_customer_details();
-    $data['order_details'] = $this->CommonModel->get_order_details($order_id);
+    $data['order_details'] = $order;
     $data['attachments'] =  $this->CommonModel->get_attachments('order',$order_id);
     if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-      $input = $this->input->post();
-      $files = $_FILES;
-      // echo "<pre>";
-      // print_r($input);
-      // print_r($files);
-      // echo "</pre>";
-      // die();
-      $order_id = $this->input->post('order_id');
-      $order_name = $this->input->post('order_name');
-      $sub_category = $this->input->post('sub_category');
+      $customer_details = $data['customer_details'];
+      $subscribed = !empty($customer_details->subscribed) && $customer_details->subscribed == 1;
+      $order_name = (string) $order->order_name;   // the name is not editable
+      $sub_category = (int) $this->input->post('sub_category');
+      // Pay-as-you-go orders keep their design type (it was locked on the previous page too).
+      // Subscribers may switch to another design type of their own package type.
+      if (!$subscribed || !$sub_category) { $sub_category = (int) $order->sub_category; }
+      if ($sub_category !== (int) $order->sub_category) {
+        $sd = $this->CommonModel->get_sub_category_details($sub_category);
+        $cat = $sd ? $this->CommonModel->get_category_details($sd->category_id) : null;
+        $limit = $this->CustomerModel->check_shopify_order_limit($customer_details->user_id);
+        if (!$sd || !$cat || (string) $cat->package_type !== $this->_category_package_type($limit)) {
+          $this->session->set_flashdata('error', 1);
+          $this->session->set_flashdata('message', 'That design type is not available for your account.');
+          redirect('customer/edit_order?id=' . $order_id);
+        }
+      }
+      // Required fields (checked in the browser before; now also here).
+      $problem = '';
+      $chosen = $this->CommonModel->get_sub_category_details($sub_category);
+      if (!array_filter((array) $this->input->post('output_file[]'))) { $problem = 'Choose at least one output file.'; }
+      elseif (trim(strip_tags((string) $this->input->post('description'))) === '') { $problem = 'Please describe what you need.'; }
+      elseif ($chosen && !empty($chosen->has_sizes) && (trim((string) $this->input->post('width')) === '' || trim((string) $this->input->post('height')) === '' || !in_array($this->input->post('sizes'), array('inches', 'mm', 'feet'), true))) { $problem = 'Enter the width, height and size unit.'; }
+      elseif ($subscribed && $chosen && $this->input->post('due_date_by_customer')) {
+        $min = date('Y-m-d', strtotime('+' . (int) $chosen->due_days . ' days'));
+        if (date('Y-m-d', strtotime($this->input->post('due_date_by_customer'))) < $min) { $problem = 'Pick a due date on or after ' . date('M j, Y', strtotime($min)) . '.'; }
+      }
+      elseif ($subscribed && !$this->input->post('due_date_by_customer')) { $problem = 'Pick a due date.'; }
+      if ($problem) {
+        $this->session->set_flashdata('error', 1);
+        $this->session->set_flashdata('message', $problem);
+        redirect('customer/edit_order?id=' . $order_id);
+      }
       $medium = $this->input->post('medium');
       $width = $this->input->post('width');
       $height = $this->input->post('height');
@@ -4039,36 +4322,38 @@ class Customer extends CI_Controller{
       $update = $this->CommonModel->update_data($order_id, 'orders', $update_order_data);
       if($update){
 
+        // Saved files the customer kept: only this order's own attachments, with their stored path
+        // (the path used to come from the form). Descriptions can be edited.
+        $existing = array();
+        foreach ((array) $data['attachments'] as $a) { $existing[(int) $a->id] = $a; }
         $delete_attachments = $this->CommonModel->delete_order_attachments($order_id);
 
-        $attachment_ids = $this->input->post('attachment_ids[]');
-        $attached_description = $this->input->post('attached_description[]');
-        $attached_path = $this->input->post('attached_path[]');
-        $customer_details = $this->CustomerModel->get_customer_details();
+        $attachment_ids = (array) $this->input->post('attachment_ids[]');
+        $attached_description = (array) $this->input->post('attached_description[]');
 
-        if($attachment_ids){
-          foreach ($attachment_ids as $key => $value) {
-            $design_attachment_details = array(
-              'user_id' => ((isset($customer_details->user_id) && !empty($customer_details->user_id)) ? $customer_details->user_id : ''),
-              'order_id' => $order_id,
-              'order_name' => ((isset($order_name) && !empty($order_name)) ? $order_name : ''),
-              'entity_type' => 'order',
-              'entity_id ' => $order_id,
-              'path' => $attached_path[$key],
-              'description' => $attached_description[$key],
-              'date_added' => date('Y-m-d H:i:s'),
-            );
-
-            $this->CommonModel->add_data($design_attachment_details,'attachments');
-          }
+        foreach ($attachment_ids as $key => $value) {
+          $kept = isset($existing[(int) $value]) ? $existing[(int) $value] : null;
+          if (!$kept) { continue; }
+          $design_attachment_details = array(
+            'user_id' => ((isset($customer_details->user_id) && !empty($customer_details->user_id)) ? $customer_details->user_id : ''),
+            'order_id' => $order_id,
+            'order_name' => $order_name,
+            'entity_type' => 'order',
+            'entity_id ' => $order_id,
+            'path' => $kept->path,
+            'description' => isset($attached_description[$key]) ? $attached_description[$key] : $kept->description,
+            'date_added' => date('Y-m-d H:i:s'),
+          );
+          if (isset($kept->is_dropbox_uploaded)) { $design_attachment_details['is_dropbox_uploaded'] = $kept->is_dropbox_uploaded; }
+          $this->CommonModel->add_data($design_attachment_details,'attachments');
         }
 
 
-        $attachment_description = $this->input->post('attach_description');
+        $attachment_description = (array) $this->input->post('attach_description');
 
         $this->load->library('upload');
         $files = $_FILES;
-        $cpt = count($_FILES['attach_file']['name']);
+        $cpt = (isset($_FILES['attach_file']['name']) && is_array($_FILES['attach_file']['name'])) ? count($_FILES['attach_file']['name']) : 0;
 
         for ($i = 0; $i < $cpt; ++$i) {
           $j = 0;
@@ -4116,12 +4401,9 @@ class Customer extends CI_Controller{
                 'entity_type' => 'order',
                 'entity_id ' => $order_id,
                 'path' => $path,
-                'description' => $attachment_description[$i],
+                'description' => isset($attachment_description[$i]) ? $attachment_description[$i] : '',
                 'date_added' => date('Y-m-d H:i:s'),
               );
-              // echo "<pre>";
-              // print_r($design_attachment_details);
-              // echo "</pre>";
               $attachment_id = $this->CommonModel->add_data($design_attachment_details,'attachments');
 
               if($file_size_in_bytes <= 150){
@@ -4132,10 +4414,11 @@ class Customer extends CI_Controller{
                       $dropbox_data['path'] = $dropbox_path;
                       $this->CommonModel->update_data($attachment_id,'attachments',$dropbox_data);
                     }
-                } catch (FilestackException $e) {
+                } catch (\Exception $e) {
+                    // Keep the local copy (UserModel, used here before, is not loaded in this controller).
                     $path_data['is_dropbox_uploaded'] = 0;
                     $path_data['path'] = $path;
-                    $this->UserModel->update_data($attachment_id,'attachments',$path_data);
+                    $this->CommonModel->update_data($attachment_id,'attachments',$path_data);
                     $this->session->set_flashdata('error', 1);
                     $this->session->set_flashdata('message',  "Failed to upload to dropbox.");
                 }
@@ -4143,42 +4426,137 @@ class Customer extends CI_Controller{
               }
 
             }
-          }else{
+          }elseif (isset($attachment_description[$i]) && trim($attachment_description[$i]) !== ''){
+            // A description without a file (kept as before); completely empty rows are skipped.
             $design_attachment_details = array(
               'user_id' => ((isset($customer_details->user_id) && !empty($customer_details->user_id)) ? $customer_details->user_id : ''),
               'order_id' => $order_id,
-              'order_name' => ((isset($order_name) && !empty($order_name)) ? $order_name : ''),
+              'order_name' => $order_name,
               'entity_type' => 'order',
               'entity_id ' => $order_id,
-              // 'path' => $path,
               'description' => $attachment_description[$i],
               'date_added' => date('Y-m-d H:i:s'),
             );
-            // echo "<pre>";
-            // print_r($design_attachment_details);
-            // echo "</pre>";
             $this->CommonModel->add_data($design_attachment_details,'attachments');
           }
         }
 
         $this->session->set_flashdata('info', 1);
-        $this->session->set_flashdata('message',  'Order has been Updated Successfully!');
-        redirect('customer/pending_orders');
+        $this->session->set_flashdata('message',  'Your changes have been saved.');
+        redirect('customer/order_details?id=' . $order_id);
       }else{
         $this->session->set_flashdata('error', 1);
-        $this->session->set_flashdata('message',  'Failed to Updated Order!');
-        redirect('customer/pending_orders');
+        $this->session->set_flashdata('message',  'We could not save your changes. Please try again.');
+        redirect('customer/edit_order?id=' . $order_id);
       }
     }
-    $this->load->view('customernew/order/edit_order',$data);
+    // New design (assets/customer-v2). Previous design: 'customernew/order/edit_order'.
+    $this->_edit_order_v2($data);
+  }
+
+  /** Builds the v2 edit-order page (customer_v2/edit_order). */
+  private function _edit_order_v2($data){
+    $this->load->helper('portal');
+    $o = $data['order_details'];
+    $customer = $data['customer_details'];
+    $subscribed = !empty($customer->subscribed) && $customer->subscribed == 1;
+
+    // Design types: subscribers choose from their package type (as on the new-order page);
+    // pay-as-you-go orders keep their current design type.
+    $current = $this->CommonModel->get_sub_category_details($o->sub_category);
+    $subs = array();
+    $groups = array();
+    $add = function ($cat, $sub) use (&$subs) {
+      $subs[(int) $sub->id] = array(
+        'id' => (int) $sub->id, 'name' => (string) $sub->name, 'group' => (string) $cat->name,
+        'icon' => !empty($sub->icon) ? base_url() . $sub->icon : '',
+        'due_days' => (int) $sub->due_days, 'sizes' => !empty($sub->has_sizes), 'medium' => !empty($sub->has_mediums),
+        'style' => !empty($sub->has_style), 'orientation' => !empty($sub->has_orientation),
+      );
+    };
+    if ($subscribed) {
+      $limit = $this->CustomerModel->check_shopify_order_limit($customer->user_id);
+      $cats = $this->CommonModel->category_list($this->_category_package_type($limit));
+      foreach (($cats ? $cats : array()) as $cat) {
+        $list = $this->CommonModel->get_sub_category_list_by_category($cat->id);
+        if (!$list) { continue; }
+        $ids = array();
+        foreach ($list as $sub) { $add($cat, $sub); $ids[] = (int) $sub->id; }
+        $groups[] = array('name' => (string) $cat->name, 'ids' => $ids);
+      }
+    }
+    if ($current && !isset($subs[(int) $current->id])) {
+      $cat = $this->CommonModel->get_category_details($current->category_id);
+      $add($cat ? $cat : (object) array('name' => ''), $current);
+      array_unshift($groups, array('name' => $cat ? (string) $cat->name : 'Current', 'ids' => array((int) $current->id)));
+    }
+    $data['subs'] = $subs;
+    $data['groups'] = $groups;
+    $data['current_sub'] = (int) $o->sub_category;
+    $data['subscribed'] = $subscribed;
+
+    $lists = array();
+    foreach (array('output_file', 'medium', 'style', 'orientation') as $type) {
+      $lists[$type] = array();
+      $rows = $this->CommonModel->get_data_list($type);
+      foreach (($rows ? $rows : array()) as $r) { $lists[$type][] = array('id' => (string) $r->id, 'name' => (string) $r->name); }
+    }
+    $data['lists'] = $lists;
+    $data['selected_outputs'] = $o->output_file ? array_map('strval', explode(', ', $o->output_file)) : array();
+
+    $files = array();
+    foreach ((array) $data['attachments'] as $a) {
+      $files[] = array('id' => (int) $a->id, 'file' => pt_file_links($a->path), 'description' => (string) $a->description);
+    }
+    $data['files'] = $files;
+    $data['due'] = !empty($o->due_date) ? date('Y-m-d', strtotime($o->due_date)) : '';
+    $data['title'] = 'Edit ' . (!empty($o->order_name) ? $o->order_name : 'order #' . $o->id) . ' | Printadors';
+    $this->load->view('customer_v2/edit_order', $data);
   }
 
   public function messages(){
     $this->check_login();
     $user_id = $this->aauth->get_user_id();
-    $data['read_notes'] = $this->CommonModel->get_user_order_notes('order',$user_id,1);
-    $data['unread_notes'] = $this->CommonModel->get_user_order_notes('order',$user_id);
-    $this->load->view('customernew/messages',$data);
+    $read_notes = $this->CommonModel->get_user_order_notes('order',$user_id,1);
+    $unread_notes = $this->CommonModel->get_user_order_notes('order',$user_id);
+    // New design (assets/customer-v2). Previous design: 'customernew/messages' (needs read_notes / unread_notes).
+    $this->load->helper('portal');
+    $rows = array();
+    $orders = array();
+    $people = array();
+    foreach (array('Unread' => $unread_notes, 'Read' => $read_notes) as $status => $list) {
+      if (!$list) { continue; }
+      foreach ($list as $n) {
+        $oid = (int) $n->entity_id;
+        if ($oid && !array_key_exists($oid, $orders)) { $orders[$oid] = $this->CommonModel->get_order_details($oid); }
+        $o = $oid ? $orders[$oid] : null;
+        // Only list notes on the customer's own orders (the order page 404s otherwise).
+        if (!$o || (int) $o->customer_user_id !== (int) $user_id) { continue; }
+        $by = (int) $n->added_by;
+        if ($by && !array_key_exists($by, $people)) {
+          $u = $this->aauth->get_user($by);
+          $people[$by] = $u ? trim($u->fname . ' ' . $u->lname) : '';
+        }
+        $role = ($n->added_by_entity_type && $n->added_by_entity_type != 'customer') ? $n->added_by_entity_type : '';
+        $roles = array('designmanager' => 'Design manager', 'seniordesignmanager' => 'Senior design manager', 'designer' => 'Designer', 'admin' => 'Printadors team');
+        $rows[] = array(
+          'id'      => (int) $n->id,
+          'order'   => $oid,
+          'project' => trim((string) $o->order_name) !== '' ? trim((string) $o->order_name) : 'Order #' . $oid,
+          'text'    => trim(preg_replace('/\s+/', ' ', strip_tags(html_entity_decode((string) $n->notes, ENT_QUOTES, 'UTF-8')))),
+          'from'    => $by ? $people[$by] : '',
+          'role'    => $role === '' ? '' : (isset($roles[strtolower($role)]) ? $roles[strtolower($role)] : ucwords($role)),
+          'date'    => !empty($n->date_added) ? date('Y-m-d', strtotime($n->date_added)) : '',
+          'time'    => !empty($n->date_added) ? date('g:i A', strtotime($n->date_added)) : '',
+          'sortkey' => !empty($n->date_added) ? date('Y-m-d H:i:s', strtotime($n->date_added)) : '',
+          'status'  => $status,
+        );
+      }
+    }
+    $data['notes'] = $rows;
+    $data['unread_count'] = count(array_filter($rows, function ($r) { return $r['status'] === 'Unread'; }));
+    $data['order_count'] = count(array_unique(array_map(function ($r) { return $r['order']; }, $rows)));
+    $this->load->view('customer_v2/notes', $data);
   }
 
   public function review(){
@@ -4390,6 +4768,8 @@ class Customer extends CI_Controller{
 
   public function save_pay_as_you_go_order(){
   	$this->check_login();
+    // Customers may only submit their own drafts (same guard as save_order).
+    if (!$this->_owned_temp_order($this->input->get('id'))) { show_404(); }
 
     $order_temporary_id = $this->input->get('id');
     $order_temp_id = $order_temporary_id;
@@ -4514,6 +4894,7 @@ class Customer extends CI_Controller{
   public function approve_decline_all_order_design(){
     $this->check_login();
     if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+      $this->_approval_post_guard(true);
       $action = $this->input->post('action');
 
       $order_id = $this->input->post('order_id');

@@ -200,9 +200,9 @@ $data = array('title' => 'Subscription | Printadors', 'page_css' => array('new-p
             <th scope="col"><span class="v2-th">Paid until</span></th>
             <th scope="col" class="num"><span class="v2-th">Amount</span></th>
           </tr></thead>
-          <tbody>
+          <tbody id="payBody">
             <?php if ($payments) { foreach (array_reverse($payments) as $pay) { ?>
-              <tr>
+              <tr data-pay>
                 <td data-label="Package" class="od-main"><span class="od-name"><?php echo html_escape($pay->package_name ? $pay->package_name : 'Subscription'); ?></span>
                   <?php if (!empty($pay->coupon_code)) { ?><span class="od-cats">Coupon <?php echo html_escape($pay->coupon_code); ?></span><?php } ?></td>
                 <td data-label="Date"><?php echo !empty($pay->date_added) ? pt_date($pay->date_added) : '—'; ?></td>
@@ -215,6 +215,18 @@ $data = array('title' => 'Subscription | Printadors', 'page_css' => array('new-p
           </tbody>
         </table>
       </div>
+      <?php if ($payments) { ?>
+      <div class="od-foot" id="payFoot">
+        <p class="od-summary" id="paySummary" aria-live="polite"></p>
+        <div class="od-size">
+          <label for="paySize">Rows per page</label>
+          <select id="paySize" class="np-control">
+            <option value="10">10</option><option value="25">25</option><option value="50">50</option>
+          </select>
+        </div>
+        <nav class="od-pager" id="payPager" aria-label="Payments pagination"></nav>
+      </div>
+      <?php } ?>
     </section>
   </main>
 </div>

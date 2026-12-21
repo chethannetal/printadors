@@ -78,6 +78,55 @@
     });
   });
 
+  /* ---------- payments table paging (rows are rendered by the server, newest first) ---------- */
+  (function () {
+    var body = $('payBody'), pager = $('payPager'), summary = $('paySummary'), sizeSel = $('paySize');
+    if (!body || !pager) return;
+    var rows = Array.prototype.slice.call(body.querySelectorAll('tr[data-pay]'));
+    var page = 1, size = 10;
+    var CHEV_L = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
+    var CHEV_R = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+    function items(cur, total) {
+      var out = [], i;
+      if (total <= 7) { for (i = 1; i <= total; i++) out.push(i); return out; }
+      var s = Math.max(2, cur - 1), e = Math.min(total - 1, cur + 1);
+      out.push(1); if (s > 2) out.push('…');
+      for (i = s; i <= e; i++) out.push(i);
+      if (e < total - 1) out.push('…'); out.push(total);
+      return out;
+    }
+    function render() {
+      var total = rows.length, pages = Math.max(1, Math.ceil(total / size));
+      page = Math.min(Math.max(1, page), pages);
+      var start = (page - 1) * size, end = Math.min(start + size, total);
+      rows.forEach(function (r, i) { r.hidden = i < start || i >= end; });
+      summary.textContent = 'Showing ' + (start + 1) + '–' + end + ' of ' + total + ' payment' + (total === 1 ? '' : 's');
+      // Hide the size picker when every payment already fits on one page.
+      sizeSel.closest('.od-size').hidden = total <= 10;
+      if (pages <= 1) { pager.innerHTML = ''; return; }
+      pager.innerHTML =
+        '<button type="button" class="od-pg" data-page="' + (page - 1) + '" aria-label="Previous page"' + (page === 1 ? ' disabled' : '') + '>' + CHEV_L + '</button>' +
+        items(page, pages).map(function (p) {
+          return p === '…' ? '<span class="od-gap" aria-hidden="true">…</span>'
+            : '<button type="button" class="od-pg od-num-btn" data-page="' + p + '" aria-label="Page ' + p + '"' + (p === page ? ' aria-current="page"' : '') + '>' + p + '</button>';
+        }).join('') +
+        '<span class="od-pageinfo">Page ' + page + ' of ' + pages + '</span>' +
+        '<button type="button" class="od-pg" data-page="' + (page + 1) + '" aria-label="Next page"' + (page === pages ? ' disabled' : '') + '>' + CHEV_R + '</button>';
+    }
+    pager.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-page]');
+      if (!b || b.disabled) return;
+      page = parseInt(b.getAttribute('data-page'), 10);
+      render();
+      var f = pager.querySelector('[aria-current="page"]') || pager.querySelector('.od-pg:not([disabled])');
+      if (f) f.focus();
+      var top = body.closest('.od-card').getBoundingClientRect().top;
+      if (top < 0) body.closest('.od-card').scrollIntoView({ block: 'start' });
+    });
+    sizeSel.addEventListener('change', function () { size = parseInt(sizeSel.value, 10) || 10; page = 1; render(); });
+    render();
+  })();
+
   /* ---------- change / cancel with password ---------- */
   var dlg = $('confirmDialog'), form = $('confirmForm'), pw = $('confirmPassword'), err = $('confirmError'), submit = $('confirmSubmit');
   var target = null;

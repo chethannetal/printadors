@@ -237,3 +237,63 @@ a.od-pill{ text-decoration: none; }
   .subscription-current{ grid-template-columns: minmax(0, 1fr); }
   .subscription-current-side{ grid-auto-flow: column; justify-content: space-between; align-items: center; }
 }
+
+/* ---------- Notes (customer/messages) ---------- */
+.v2-notes-table .od-cats.v2-note-text{
+  white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  max-width: 52ch; line-height: 1.45; color: var(--muted);
+}
+.v2-dot{
+  display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--np-teal); margin-right: 8px; vertical-align: 1px;
+}
+.v2-stack{ display: block; }
+
+/* Paged rows (subscription payments): keep hidden rows hidden in the phone card layout. */
+.od-table tr[hidden]{ display: none !important; }
+
+/* ---------- Design approval (customer/approveDesign) ---------- */
+.np-opt{ font-weight: 500; color: var(--muted); }
+.v2-file-line{ display: flex; align-items: center; gap: 10px; margin: 6px 0 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.v2-file-line .np-thumb{ flex: none; }
+#decideDialog .np-check-row a{ color: var(--np-teal); text-decoration: underline; }
+
+/* ---------- Order review (customer/preview_order) ---------- */
+.np-head{ margin: 0 0 18px; }
+.np-head .vp-title{ margin: 4px 0 6px; }
+.v2-review-item{ margin-bottom: 16px; }
+.v2-review-item-head{ display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 4px; }
+.v2-review-item-head h2{ margin: 2px 0 2px; font-family: var(--np-display); font-size: 20px; overflow-wrap: anywhere; }
+.v2-review-item-head .np-lede{ margin: 0; }
+.v2-review-item .np-preview-item{ border-top: none; }
+.v2-review-desc, .v2-review-files{ padding-top: 14px; border-top: 1px solid var(--line); }
+.v2-review-files{ margin-top: 14px; }
+.v2-review-desc h3, .v2-review-files h3{ margin: 0 0 8px; font-size: 13px; color: var(--muted); font-weight: 700; }
+.v2-review-desc .vp-rich{ font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.v2-ref-list{ list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.v2-ref-list li{ display: flex; align-items: center; gap: 12px; min-width: 0; }
+.v2-ref-list li > div{ display: grid; min-width: 0; }
+.v2-ref-list b{ font-size: 13.5px; overflow-wrap: anywhere; }
+.v2-ref-list span{ font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.v2-ref-list .v2-preview{ cursor: zoom-in; }
+.v2-ref-list .v2-preview img{ width: 100%; height: 100%; object-fit: cover; }
+.v2-sum-note{ margin: 10px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.js-submit-order.is-busy{ opacity: .7; pointer-events: none; }
+
+/* ---------- Payment (new order rush charge / make rush order) ---------- */
+.v2-pay-head{ display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+.v2-pay-head h2{ margin: 0; font-family: var(--np-display); font-size: 19px; }
+.v2-pay-lock{ display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.v2-pay-loading{ padding: 28px 0; text-align: center; font-size: 13.5px; color: var(--muted); }
+.v2-pay-loading[hidden]{ display: none; }
+.v2-pay-msg{ margin-top: 14px; padding: 10px 12px; border-radius: 10px; font-size: 13.5px; line-height: 1.45; }
+.v2-pay-msg.bad{ background: #fdecea; color: #8a1c12; }
+.v2-pay-msg.ok{ background: #e8f4ec; color: #1f5a35; }
+.v2-pay-msg.info{ background: #eef3fb; color: #23416e; }
+.v2-line-note{ display: block; font-size: 11.5px; color: var(--muted); font-weight: 500; }
+.np-sum-stats dt{ min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 999px){ .v2-pay .np-rail{ display: block; position: static; } }
+
+/* ---------- Edit order ---------- */
+.v2-type-fixed{ display: grid; gap: 6px; justify-items: start; }
+#editForm .vp-feature-block{ margin-bottom: 16px; }
