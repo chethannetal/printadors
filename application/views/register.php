@@ -1294,7 +1294,25 @@ article {
                     }
                 });
 
+                // Browser autofill, password managers and some mobile keyboards fill fields without the
+                // 'input' event the validator listens for. It then kept an old result, e.g. "This is a
+                // required field" under a last name that was filled in. Re-check a field whenever the
+                // browser reports a change, and re-check every field before moving on.
+                function revalidateSignupFields(only) {
+                    var bv = $('.validate_fields').data('bootstrapValidator');
+                    if (!bv || !bv.options || !bv.options.fields) { return; }
+                    $.each(only ? [only] : Object.keys(bv.options.fields), function (i, name) {
+                        if (bv.options.fields[name] && $('#register_form [name="' + name + '"]').length) {
+                            bv.revalidateField(name);
+                        }
+                    });
+                }
+                $('#register_form').on('change', 'input[type=text], input[type=password]', function () {
+                    if (this.name && this.name !== 'phone') { revalidateSignupFields(this.name); }
+                });
+
                 $(".proceed_to_package").on('click', function () {
+                    revalidateSignupFields();
                     var bootstrapValidator = $('.validate_fields').data('bootstrapValidator');
                     var email = $('input[name=email]').val();
                     var user_phone = $('input[name=user_phone]').val();

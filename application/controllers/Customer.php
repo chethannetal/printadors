@@ -5300,13 +5300,33 @@ class Customer extends CI_Controller{
   public function request_additional_file(){
     $this->check_login();
     $customer_details = $this->CustomerModel->get_customer_details();
+    if ($_SERVER['REQUEST_METHOD'] != 'POST') { redirect('customer/requested_additional_file'); }
     if ($_SERVER['REQUEST_METHOD'] == 'POST') {
       $order_id = $this->input->post('order_id');
-      if (!$this->_owned_order($order_id)) { show_404(); }
-      $redirect_url = $this->input->post('redirect_url');
-      $message = $this->input->post('message');
+      $order_details = $this->_owned_order($order_id);
+      if (!$order_details) { show_404(); }
+      $order_id = (int) $order_details->id;
+      // Only go back to a page on this site (the old code redirected to any posted URL).
+      $redirect_url = trim((string) $this->input->post('redirect_url'));
+      if ($redirect_url === '' || strpos($redirect_url, base_url()) !== 0 || preg_match('/[\r\n]/', $redirect_url)) {
+        $redirect_url = base_url() . 'customer/order_details?id=' . $order_id;
+      }
+      $message = trim((string) $this->input->post('message'));
+      // Same rules the order page shows: completed orders only, a message, one open request at a time.
+      $refuse = '';
+      if ($order_details->stage_status != 'completed') {
+        $refuse = 'You can request an additional final file once the order is completed.';
+      } elseif ($message === '') {
+        $refuse = 'Please describe the file you need.';
+      } elseif ($this->CustomerModel->get_requested_additional_final_file_details($order_id)) {
+        $refuse = 'You already have a request open for this order. Your designer will upload the file soon.';
+      }
+      if ($refuse !== '') {
+        $this->session->set_flashdata('error', 1);
+        $this->session->set_flashdata('message', $refuse);
+        redirect($redirect_url);
+      }
       $customer_details = $this->CustomerModel->get_customer_details();
-      $order_details = ($order_id) ? $this->CommonModel->get_order_details($order_id) : '';
       if($order_id){
         $request_additional_file_data = array(
           'order_id' => $order_id,
@@ -5336,7 +5356,9 @@ class Customer extends CI_Controller{
           $additional_final_file_alert_data = array(
             'show_additional_final_file_alert' => 1,
           );
-          $this->CommonModel->update_data($order_details->designer_id, 'designers', $additional_final_file_alert_data);
+          if (!empty($order_details->designer_id)) {
+            $this->CommonModel->update_data($order_details->designer_id, 'designers', $additional_final_file_alert_data);
+          }
 
           $this->session->set_flashdata('info', 1);
           $this->session->set_flashdata('message',  'The request for an additional final file has been submitted successfully.');
@@ -5360,7 +5382,55 @@ class Customer extends CI_Controller{
     $this->check_login();
     $data['requested_final_file_pending_list'] = $this->CustomerModel->get_requested_additional_final_file_list();
     $data['requested_final_file_list'] = $this->CustomerModel->get_requested_additional_final_file_list(1);
-    $this->load->view('customernew/order/requested_additional_final_file',$data);
+    // New design (assets/customer-v2). Previous design: 'customernew/order/requested_additional_final_file'.
+    $this->load->helper('portal');
+    $user_id = (int) $this->aauth->get_user_id();
+    $rows = array();
+    $orders = array();
+    $files = array();
+    foreach (array('Waiting' => $data['requested_final_file_pending_list'], 'Delivered' => $data['requested_final_file_list']) as $status => $list) {
+      if (!$list) { continue; }
+      foreach ($list as $r) {
+        $oid = (int) $r->order_id;
+        if ($oid && !array_key_exists($oid, $orders)) { $orders[$oid] = $this->CommonModel->get_order_details($oid); }
+        $o = $oid ? $orders[$oid] : null;
+        // Only the customer's own, not-deleted orders (the order page 404s otherwise).
+        if (!$o || (int) $o->customer_user_id !== $user_id || (int) $o->is_deleted === 1) { continue; }
+        if (!array_key_exists($oid, $files)) {
+          $files[$oid] = $this->db->select('date_added')->from('additional_final_file')->where('order_id', $oid)
+                                  ->order_by('date_added', 'ASC')->get()->result();
+        }
+        $requested = !empty($r->date_added) ? strtotime($r->date_added) : 0;
+        // The designer's upload doesn't record which request it answers: use the first file added after the request.
+        $delivered = '';
+        if ($status === 'Delivered') {
+          $when = !empty($r->date_uploaded) ? strtotime($r->date_uploaded) : 0;
+          if (!$when) {
+            foreach ($files[$oid] as $f) {
+              $t = strtotime($f->date_added);
+              if ($t && $t >= $requested) { $when = $t; break; }
+            }
+          }
+          $delivered = $when ? date('Y-m-d', $when) : '';
+        }
+        $rows[] = array(
+          'id'        => (int) $r->id,
+          'order'     => $oid,
+          'project'   => trim((string) $o->order_name) !== '' ? trim((string) $o->order_name) : 'Order #' . $oid,
+          'text'      => trim(preg_replace('/\s+/', ' ', strip_tags(html_entity_decode((string) $r->message, ENT_QUOTES, 'UTF-8')))),
+          'date'      => $requested ? date('Y-m-d', $requested) : '',
+          'sortkey'   => $requested ? date('Y-m-d H:i:s', $requested) : '',
+          'delivered' => $delivered,
+          'files'     => count($files[$oid]),
+          'status'    => $status,
+        );
+      }
+    }
+    $this->load->view('customer_v2/file_requests', array(
+      'requests'       => $rows,
+      'waiting_count'  => count(array_filter($rows, function ($r) { return $r['status'] === 'Waiting'; })),
+      'delivered_count'=> count(array_filter($rows, function ($r) { return $r['status'] === 'Delivered'; })),
+    ));
   }
 
   public function update_printable_file($order_id, $approval_design_id){

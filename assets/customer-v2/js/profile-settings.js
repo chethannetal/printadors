@@ -12,8 +12,7 @@
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   function phoneOk(v) { var d = v.replace(/\D/g, ''); return /^\+?[\d\s().-]+$/.test(v) && d.length >= 7 && d.length <= 15; }
   var RULES = {
-    name: function (v) { return v.length >= 2 && v.length <= 50 && NAME_RE.test(v); },
-    email: function (v) { return EMAIL_RE.test(v); },
+    name: function (v) { return v.length >= 2 && v.length <= 50 && NAME_RE.test(v); },    email: function (v) { return EMAIL_RE.test(v); },
     phone: phoneOk,
     current: function (v) { return v.length > 0; },
     min6: function (v) { return v.length >= 6; },
