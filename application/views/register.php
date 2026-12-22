@@ -803,7 +803,9 @@ article {
             'user_phone' : user_phone,
             'stripe_publishable_key': stripe_publishable_key,
             'no_of_designer': designer,
-            'coupon_code': coupon_code
+            'coupon_code': coupon_code,
+            'plan_type': $('.plan-step input[name=plan_type]:checked').val() || '',
+            'billing': $('.plan-step input[name=plan_billing]:checked').val() || ''
         },
         url:"<?php echo base_url(); ?>welcome/get_view_ajax/",
         success:function(msg){
@@ -896,7 +898,9 @@ article {
                       'user_phone' : user_phone,
                       'stripe_publishable_key': stripe_publishable_key,
                       'no_of_designer': designer,
-                      'coupon_code': coupon_code
+                      'coupon_code': coupon_code,
+            'plan_type': $('.plan-step input[name=plan_type]:checked').val() || '',
+            'billing': $('.plan-step input[name=plan_billing]:checked').val() || ''
                   },
                   url:"<?php echo base_url(); ?>welcome/get_view_ajax/",
                   success:function(msg){
@@ -961,7 +965,9 @@ article {
             'user_phone' : user_phone,
             'stripe_publishable_key': stripe_publishable_key,
             'no_of_designer': designer,
-            'coupon_code': coupon_code
+            'coupon_code': coupon_code,
+            'plan_type': $('.plan-step input[name=plan_type]:checked').val() || '',
+            'billing': $('.plan-step input[name=plan_billing]:checked').val() || ''
         },
         url:"<?php echo base_url(); ?>welcome/get_view_ajax/",
         success:function(msg){

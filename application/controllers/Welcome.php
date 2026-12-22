@@ -298,6 +298,9 @@ class Welcome extends CI_Controller {
   	$data['email'] = $_POST['email'];
   	$data['no_of_designer'] = $_POST['no_of_designer'];
   	$data['coupon_code'] = $_POST['coupon_code'];
+  	// Signup plan choice, kept when the step reloads (designers / coupon).
+  	$data['plan_type'] = ($this->input->post('plan_type') === 'shopify') ? 'shopify' : 'application';
+  	$data['billing'] = ($this->input->post('billing') === 'annual') ? 'annual' : 'monthly';
     $response = $this->load->view('stripe_payment_data_new',$data,TRUE);
     echo $response;
 	}

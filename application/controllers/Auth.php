@@ -32,6 +32,77 @@ class Auth extends CI_Controller
             redirect('login');
         }
     }
+    /** An active package that can be bought at signup (it needs a Stripe price). */
+    private function _signup_package($package_id){
+      $package_id = (int) $package_id;
+      if (!$package_id) { return null; }
+      $package = $this->db->where('id', $package_id)->where('status', 'active')->get('package')->row();
+      return ($package && !empty($package->price_id)) ? $package : null;
+    }
+
+    /** First payment of a monthly plan (system variable monthly_first_payment, $50 when not set). */
+    private function _monthly_first_payment(){
+      $value = $this->aauth->get_system_var('monthly_first_payment');
+      return (is_numeric($value) && $value > 0) ? (float) $value : 50.0;
+    }
+
+    /**
+     * Creates the signup subscription on the package's own Stripe price.
+     * Monthly: a one-time coupon (duration "once") brings the first invoice down to the
+     * introductory amount; renewals are charged the regular price. The invoice line stays on
+     * the package's price, so the webhook still finds the package by price id.
+     * Annual: full price from the first payment, as before.
+     * A coupon the customer entered is applied as before (after the introductory discount).
+     * Plans that cost no more than the introductory amount are charged their own price.
+     */
+    private function _start_signup_subscription($stripe_customer_id, $package, $coupon_code){
+      $coupon_code = trim((string) $coupon_code);
+      $unit_amount = (int) round(((float) $package->price) * 100);
+      $currency = 'usd';
+      $monthly = ((int) $package->time_period === 1);
+      try {
+        // The Stripe price is what is actually charged; prefer it over the database copy.
+        $price = \Stripe\Price::retrieve($package->price_id);
+        if (isset($price->unit_amount)) { $unit_amount = (int) $price->unit_amount; }
+        if (!empty($price->currency)) { $currency = strtolower($price->currency); }
+        if (isset($price->recurring->interval)) {
+          $monthly = ($price->recurring->interval === 'month' && (int) $price->recurring->interval_count === 1);
+        }
+      } catch (\Exception $e) {
+        // Fall back to the package row.
+      }
+
+      $discounts = array();
+      $intro = (int) round($this->_monthly_first_payment() * 100);
+      $amount_off = $unit_amount - $intro;
+      if ($monthly && $amount_off > 0) {
+        $intro_coupon = 'first_payment_' . $currency . '_' . $amount_off;
+        try {
+          \Stripe\Coupon::retrieve($intro_coupon);
+        } catch (\Stripe\Exception\InvalidRequestException $e) {
+          \Stripe\Coupon::create(array(
+            'id'         => $intro_coupon,
+            'amount_off' => $amount_off,
+            'currency'   => $currency,
+            'duration'   => 'once',
+            'name'       => 'First month at $' . number_format($intro / 100, 2),
+          ));
+        }
+        $discounts[] = array('coupon' => $intro_coupon);
+      }
+      if ($coupon_code !== '') {
+        $discounts[] = array('coupon' => $coupon_code);
+      }
+
+      $params = array(
+        'customer' => $stripe_customer_id,
+        'items'    => array(array('price' => $package->price_id)),
+        'metadata' => array('package_id' => (string) $package->id, 'signup_plan' => $monthly ? 'monthly' : 'annual'),
+      );
+      if ($discounts) { $params['discounts'] = $discounts; }
+      return \Stripe\Subscription::create($params);
+    }
+
     public function register(){
       if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         $input = $this->input->post();
@@ -67,6 +138,20 @@ class Auth extends CI_Controller
 
         $user_id = '';
         if(empty($hide_value)){
+
+          // Every signup chooses a plan (pay-as-you-go is no longer offered). The package, its
+          // Stripe price and amount come from the database, not from the posted form, and are
+          // checked before the account is created.
+          $signup_package = ($register_type === 'subscription') ? $this->_signup_package($package_id) : null;
+          if(!$signup_package){
+            $this->session->set_flashdata('error', 1);
+            $this->session->set_flashdata('message', ($register_type === 'pay_as_go') ? 'Pay as you go is no longer available. Please choose a subscription plan.' : 'Please choose an available subscription plan.');
+            redirect('register');
+          }
+          $package_name = $signup_package->name;
+          $package_id = $signup_package->id;
+          $price_id = $signup_package->price_id;
+          $amount = $signup_package->price;
 
           if($username){
             $query = $this->db->select('*');
@@ -348,27 +433,9 @@ class Auth extends CI_Controller
                   // }
 
                   try{
-                    if($coupon_code){
-                      $stripe_subscription = \Stripe\Subscription::create([
-                          'customer' => $customer->id,
-                          'items' => [[
-                            'price' => $price_id,
-                          ]],
-                          'discounts' => [['coupon' => ($coupon_code) ? $coupon_code : '' ]],
-                          // 'trial_period_days' => 7,
-
-                      ]);
-                    }else{
-                      $stripe_subscription = \Stripe\Subscription::create([
-                          'customer' => $customer->id,
-                          'items' => [[
-                            'price' => $price_id,
-                          ]],
-                          // 'discounts' => [['coupon' => ($coupon_code) ? $coupon_code : '' ]],
-                          // 'trial_period_days' => 7,
-
-                      ]);
-                    }
+                    // Monthly plans: first payment is the introductory amount, then the plan price.
+                    // Annual plans: full price from the first payment. See _start_signup_subscription().
+                    $stripe_subscription = $this->_start_signup_subscription($customer->id, $signup_package, $coupon_code);
                     // $stripe_subscription = \Stripe\Subscription::create([
                     //     'customer' => $customer->id,
                     //     'items' => [[

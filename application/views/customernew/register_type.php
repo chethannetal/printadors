@@ -603,47 +603,6 @@
                       <div class="woocomerce__account-rtitlewrap">
                         <span class="woocomerce__account-rtitle">Choose your Subscription: </span>
                       </div>
-                      <div class="radio-group row justify-content-between px-3 text-center a mt-3">
-                        <div class="col-sm-3">  </div>
-                        <div class="col-sm-4">
-                          <div class="col-auto mr-sm-2 mx-1 card-block  py-0 text-center radio  "  data-value="pay_as_go">
-                            <div class="flex-row">
-                              <div class="col">                                         
-                                <p>Pay As You Go</p>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                        <div class="col-sm-4">
-                          <div class="col-auto ml-sm-2 mx-1 card-block  py-0 text-center radio selected" data-value="subscription">
-                            <div class="flex-row">
-                              <div class="col">                                         
-                                <p>Subscription</p>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                        <div class="col-sm-2">  </div>
-                      </div>
-                      <div class=" pay_as_go" style="display: none;">
-                        <div class="col-12 col-md-12 col-lg-12 col-xl-12">
-                          <h3 class="fs-5 mb-2 text-secondary text-uppercase text-center">Pay as You Go</h3>
-                          
-                        </div>
-                        <div class="card-body col-lg-12 p-4">
-                          <p style="text-align: left !important">A "pay-as-you-go" subscription model for a Printador application typically means that users are billed based on their usage or the features they access within the application. Here's how such a subscription model might work for a graphic design application.</p>
-                          <p style="text-align: left !important">This model offers flexibility for users who may not need constant access to the graphic design application or who have varying usage patterns. It allows them to pay only for what they use, making it a cost-effective solution for both occasional and regular users.</p>
-                          <p style="text-align: left !important">Register and start requesting a quote for your projects today. We will respond within 24 hours. Once you accept the quote and make the payment, we will begin working on your artwork immediately.</p>
-                        </div>
-
-                        <div class="row pay_as_go_register" style="text-align: left;">
-          					    	<form action="<?php echo base_url(); ?>customer/update_register_type"  method="POST">
-          						        <div class="col-3  text-end">
-          						            <button class="btn btn-primary btn-lg" type="submit">Update</button>
-          						        </div>
-          						    </form>
-          					    </div>
-                      </div>
                       <div class=" subscription_package">
                         <div class="row">
                           <div class="col-md-12">

@@ -13,7 +13,9 @@
 $base       = base_url();
 $nav        = pt_nav_data();
 $first_name = $nav['first_name'];
-$new_label  = $nav['is_subscribed'] ? 'New order' : 'New quotation';
+$new_label  = $nav['is_subscribed'] ? 'New order' : 'Choose a plan';
+// Pay-as-you-go is no longer offered: customers without a subscription choose a plan before ordering.
+$new_href   = $base . ($nav['is_subscribed'] ? 'customer/manage_order' : 'customer/upgrade_package');
 
 $info    = $this->session->flashdata('info');
 $error   = $this->session->flashdata('error');
@@ -74,9 +76,9 @@ $data = array('title' => 'Dashboard | Printadors');
         <h1>Welcome back<?php echo $first_name !== '' ? ', ' . html_escape($first_name) : ''; ?></h1>
         <p>Keep your projects moving. Here’s what’s happening with your designs.</p>
       </div>
-      <a href="<?php echo $base; ?>customer/manage_order" class="start-project">
+      <a href="<?php echo $new_href; ?>" class="start-project">
         <span class="start-icon" aria-hidden="true">＋</span>
-        <span><b><?php echo $nav['is_subscribed'] ? 'Start a project' : 'Request a quotation'; ?></b><small>Tell us what you’d like designed</small></span>
+        <span><b><?php echo $nav['is_subscribed'] ? 'Start a project' : 'Choose a plan'; ?></b><small><?php echo $nav['is_subscribed'] ? 'Tell us what you’d like designed' : 'Subscribe to start placing orders'; ?></small></span>
         <span class="start-arrow" aria-hidden="true">↗</span>
       </a>
     </section>
@@ -130,7 +132,7 @@ $data = array('title' => 'Dashboard | Printadors');
           </div>
           <div class="project-list">
             <?php if ($latest_order) { foreach ($latest_order as $o) { echo $project_row($o); } } else { ?>
-              <p class="project-list-empty">No projects yet. <a href="<?php echo $base; ?>customer/manage_order"><?php echo $new_label; ?> →</a></p>
+              <p class="project-list-empty">No projects yet. <a href="<?php echo $new_href; ?>"><?php echo $new_label; ?> →</a></p>
             <?php } ?>
           </div>
         </section>
@@ -142,7 +144,7 @@ $data = array('title' => 'Dashboard | Printadors');
           <p class="eyebrow">A GOOD NEXT STEP</p>
           <h2 id="nextStepTitle">Have another idea?</h2>
           <p><?php echo $nav['is_subscribed'] ? 'Share the details with us and we’ll help bring your next design to life.' : 'Tell us what you need and we’ll send you a quotation.'; ?></p>
-          <a href="<?php echo $base; ?>customer/manage_order" class="side-link"><?php echo $nav['is_subscribed'] ? 'Create a project' : 'Request a quotation'; ?> <span aria-hidden="true">→</span></a>
+          <a href="<?php echo $new_href; ?>" class="side-link"><?php echo $nav['is_subscribed'] ? 'Create a project' : 'Choose a plan'; ?> <span aria-hidden="true">→</span></a>
         </section>
 
         <section class="help-panel" aria-labelledby="accountLinksTitle">

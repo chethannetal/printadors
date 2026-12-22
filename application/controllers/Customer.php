@@ -106,6 +106,18 @@ class Customer extends CI_Controller{
     if (!$order || (int) $order->customer_user_id !== (int) $this->aauth->get_user_id()) { return false; }
     return $order;
   }
+  /** New orders need an active subscription: pay-as-you-go is no longer offered. */
+  private function _has_plan(){
+    $c = $this->CustomerModel->get_customer_details();
+    return $c && !empty($c->subscribed) && $c->subscribed == 1;
+  }
+  /** Sends customers without a subscription to the plans page (pay-as-you-go customers keep their existing orders). */
+  private function _require_plan(){
+    if ($this->_has_plan()) { return; }
+    $this->session->set_flashdata('error', 1);
+    $this->session->set_flashdata('message', 'Pay as you go is no longer available. Choose a subscription plan to place new orders.');
+    redirect('customer/upgrade_package');
+  }
   /** What a draft costs at checkout; the same rule save_order() uses to pick the amount. */
   private function _draft_payable($temp, $customer){
     $subscribed = !empty($customer->subscribed) && $customer->subscribed == 1;
@@ -186,6 +198,7 @@ class Customer extends CI_Controller{
 
   public function manage_order(){
     $this->check_login();
+    $this->_require_plan();
     $customer_details = $this->CustomerModel->get_customer_details();
     $package_details = $this->CustomerModel->check_shopify_order_limit($customer_details->user_id);
     // if(isset($customer_details->subscribed) && !empty($customer_details->subscribed) && $customer_details->subscribed == 1){
@@ -348,6 +361,7 @@ class Customer extends CI_Controller{
         ->set_output(json_encode(array_merge(array('status' => $status), $payload)));
     };
     if ($_SERVER['REQUEST_METHOD'] != 'POST') { return $respond('error', array('message' => 'Invalid request.'), 405); }
+    if (!$this->_has_plan()) { return $respond('error', array('message' => 'Pay as you go is no longer available. Choose a subscription plan to place new orders.'), 403); }
 
     $user_id  = $this->aauth->get_user_id();
     $customer = $this->CustomerModel->get_customer_details();
@@ -440,6 +454,7 @@ class Customer extends CI_Controller{
 
   public function choose_category(){
     $this->check_login();
+    $this->_require_plan();
     if ($_SERVER['REQUEST_METHOD'] == 'POST') {
       $sub_category = $this->input->post('sub_category');
       $order_temporary_id = $this->input->post('order_temporary_id');
@@ -633,6 +648,7 @@ class Customer extends CI_Controller{
   }
   public function add_order_details(){
     $this->check_login();
+    $this->_require_plan();
     if ($_SERVER['REQUEST_METHOD'] == 'POST') {
       $input = $this->input->post();
       $files = $_FILES;
@@ -902,6 +918,7 @@ class Customer extends CI_Controller{
 
   public function preview_order(){
     $this->check_login();
+    $this->_require_plan();
     if (!$this->_owned_temp_order($this->input->get('id'))) { show_404(); }
     // New design (assets/customer-v2). Previous design: 'customernew/order/order_step/preview_order'.
     $this->_preview_order_v2((int) $this->input->get('id'));
@@ -977,7 +994,10 @@ class Customer extends CI_Controller{
 
   public function save_order(){
     $this->check_login();
-    if (!$this->_owned_temp_order($this->input->get('id'))) { show_404(); }
+    $paying_temp = $this->_owned_temp_order($this->input->get('id'));
+    if (!$paying_temp) { show_404(); }
+    // Pay-as-you-go customers may still pay a quotation they already received ("View and Pay").
+    if (!(isset($paying_temp->quote_status) && $paying_temp->quote_status === 'updated')) { $this->_require_plan(); }
     // if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     // }
 
@@ -4213,6 +4233,10 @@ class Customer extends CI_Controller{
   }
 
   public function update_register_type(){
+    // Pay-as-you-go is no longer offered; this used to switch the account to it.
+    $this->session->set_flashdata('error', 1);
+    $this->session->set_flashdata('message', 'Pay as you go is no longer available. Please choose a subscription plan.');
+    redirect($this->aauth->is_loggedin() ? 'customer/upgrade_package' : 'login');
     if ($_SERVER['REQUEST_METHOD'] == 'POST') {
       $customer = $this->CustomerModel->get_customer_details();
       $customers_data = array(
@@ -4768,6 +4792,7 @@ class Customer extends CI_Controller{
 
   public function save_pay_as_you_go_order(){
   	$this->check_login();
+    $this->_require_plan();
     // Customers may only submit their own drafts (same guard as save_order).
     if (!$this->_owned_temp_order($this->input->get('id'))) { show_404(); }
 
@@ -4850,6 +4875,8 @@ class Customer extends CI_Controller{
 
   public function pay_as_you_go_preview_order(){
   	$this->check_login();
+    // Existing quotations stay viewable and payable; only the customer's own (this page had no check).
+    if (!$this->_owned_temp_order($this->input->get('id'))) { show_404(); }
     $order_temporary_id = $this->input->get('id');
     $data['temporary_order_data'] = $this->CommonModel->get_order_temporary_data($order_temporary_id);
   	$this->load->view('customernew/order/pay_as_you_go_preview_order',$data);

@@ -20,15 +20,16 @@ $current = '';
 foreach ($sections as $key => $methods) {
   if (in_array($method, $methods, true)) { $current = $key; break; }
 }
-$new_label = $nav['is_subscribed'] ? 'New order' : 'New quotation';
+$new_label = 'New order';
 
-$links = array(
+$links = array_filter(array(
   array('dashboard', 'customer/dashboard', 'Dashboard'),
-  array('new_order', 'customer/manage_order', $new_label),
+  // Pay-as-you-go is no longer offered: without a subscription, Subscription is where to start.
+  $nav['is_subscribed'] ? array('new_order', 'customer/manage_order', $new_label) : null,
   array('orders', 'customer/pending_orders', 'Orders'),
   array('invoices', 'customer/invoices', 'Invoices'),
   array('subscription', 'customer/upgrade_package', 'Subscription'),
-);
+));
 $render_links = function () use ($links, $current, $base) {
   $html = '';
   foreach ($links as $l) {

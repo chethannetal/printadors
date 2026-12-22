@@ -94,8 +94,8 @@ $data = array('title' => 'Subscription | Printadors', 'page_css' => array('new-p
           <span class="subscription-plan-icon" aria-hidden="true">✦</span>
           <div>
             <p class="subscription-eyebrow">CURRENT PACKAGE <span class="subscription-status is-canceled">No subscription</span></p>
-            <h2 id="currentPlanTitle">Pay as you go</h2>
-            <p>You pay for each order separately. Subscribe for unlimited designs with a dedicated designer.</p>
+            <h2 id="currentPlanTitle">No plan yet</h2>
+            <p>Choose a monthly or annual plan below to place new orders. Your existing orders, quotations and invoices stay available.</p>
           </div>
         </div>
       <?php } ?>

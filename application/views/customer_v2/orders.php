@@ -63,7 +63,7 @@ $data = array('title' => $tabs[$tab][1] . ' orders | Printadors', 'page_css' => 
       </div>
       <div class="od-head-actions">
         <a href="<?php echo $base; ?>customer/requested_additional_file" class="np-btn np-btn-ghost od-request-page-link">Final file requests <span><?php echo (int) $nav['file_requests']; ?></span></a>
-        <a href="<?php echo $base; ?>customer/manage_order" class="np-btn np-btn-primary"><?php echo $nav['is_subscribed'] ? 'New order' : 'New quotation'; ?></a>
+        <a href="<?php echo $base . ($nav['is_subscribed'] ? 'customer/manage_order' : 'customer/upgrade_package'); ?>" class="np-btn np-btn-primary"><?php echo $nav['is_subscribed'] ? 'New order' : 'Choose a plan'; ?></a>
       </div>
     </header>
 
