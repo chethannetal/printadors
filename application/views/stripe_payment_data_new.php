@@ -55,9 +55,17 @@ foreach ($rows as $p) {
   if ($type === 'application' && (int) $p->no_of_designer !== $no_of_designer) { continue; }
   $cycle = ((int) $p->time_period === 12) ? 'annual' : 'monthly';
   $price = (float) $p->price;
-  $has_intro = ($cycle === 'monthly' && $price > $intro);
-  // Same order as Stripe: introductory discount first, then the customer's coupon.
-  $first = $apply_coupon($has_intro ? $intro : $price);
+  // Every monthly plan's first payment is the introductory amount (Auth::_start_signup_subscription).
+  $has_intro = ($cycle === 'monthly' && abs($price - $intro) > 0.001);
+  if (!$has_intro) {
+    $first = $apply_coupon($price);
+  } elseif ($price > $intro) {
+    // Same order as Stripe: introductory discount first, then the customer's coupon.
+    $first = $apply_coupon($intro);
+  } else {
+    // Cheaper plans: the plan price (coupon applies to it) plus a one-time charge up to the intro amount.
+    $first = ($intro - $price) + $apply_coupon($price);
+  }
   $renew = $apply_coupon($price);
   if ($cycle === 'monthly') { $monthly_price[$type . '|' . (int) $p->no_of_designer] = $price; }
   $plans[] = array('p' => $p, 'type' => $type, 'cycle' => $cycle, 'price' => $price, 'intro' => $has_intro, 'first' => $first, 'renew' => $renew);

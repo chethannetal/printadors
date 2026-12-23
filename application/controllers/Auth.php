@@ -53,7 +53,8 @@ class Auth extends CI_Controller
      * the package's price, so the webhook still finds the package by price id.
      * Annual: full price from the first payment, as before.
      * A coupon the customer entered is applied as before (after the introductory discount).
-     * Plans that cost no more than the introductory amount are charged their own price.
+     * Monthly plans cheaper than the introductory amount: the plan price plus a one-time charge
+     * for the difference, so the first payment is still the introductory amount.
      */
     private function _start_signup_subscription($stripe_customer_id, $package, $coupon_code){
       $coupon_code = trim((string) $coupon_code);
@@ -73,8 +74,14 @@ class Auth extends CI_Controller
       }
 
       $discounts = array();
+      $setup_fee = 0;
       $intro = (int) round($this->_monthly_first_payment() * 100);
       $amount_off = $unit_amount - $intro;
+      if ($monthly && $amount_off < 0) {
+        // Plans cheaper than the introductory amount: the difference is charged once, on its own,
+        // so the subscription invoice keeps a single line on the package's price (the webhook reads it).
+        $setup_fee = -$amount_off;
+      }
       if ($monthly && $amount_off > 0) {
         $intro_coupon = 'first_payment_' . $currency . '_' . $amount_off;
         try {
@@ -99,8 +106,32 @@ class Auth extends CI_Controller
         'items'    => array(array('price' => $package->price_id)),
         'metadata' => array('package_id' => (string) $package->id, 'signup_plan' => $monthly ? 'monthly' : 'annual'),
       );
-      if ($discounts) { $params['discounts'] = $discounts; }
-      return \Stripe\Subscription::create($params);
+      // One discount: the classic "coupon" parameter (native to the pinned API version 2020-03-02).
+      if (count($discounts) === 1) {
+        $params['coupon'] = $discounts[0]['coupon'];
+      } elseif ($discounts) {
+        $params['discounts'] = $discounts;
+      }
+
+      $setup_charge = null;
+      if ($setup_fee > 0) {
+        $setup_charge = \Stripe\Charge::create(array(
+          'amount'      => $setup_fee,
+          'currency'    => $currency,
+          'customer'    => $stripe_customer_id,
+          'description' => 'First month of ' . $package->name . ' (first payment ' . strtoupper($currency) . ' ' . number_format($intro / 100, 2) . ' in total)',
+          'metadata'    => array('package_id' => (string) $package->id, 'signup_plan' => 'monthly_first_payment'),
+        ));
+      }
+      try {
+        return \Stripe\Subscription::create($params);
+      } catch (\Exception $e) {
+        // Don't keep the one-time part when the subscription could not start.
+        if ($setup_charge) {
+          try { \Stripe\Refund::create(array('charge' => $setup_charge->id)); } catch (\Exception $ignore) { }
+        }
+        throw $e;
+      }
     }
 
     public function register(){
