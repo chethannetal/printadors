@@ -100,6 +100,8 @@ class Stripe_payment extends CI_Controller
             $charge_id = $event->data->object->id;
 
             $invoice_id = $event->data->object->invoice;
+            // Order payments and other one-off charges have no invoice: nothing to record here.
+            if (empty($invoice_id)) { return; }
             $invoice = \Stripe\Invoice::retrieve($invoice_id);
             foreach ($invoice->lines->data as $key => $value) {
                 $price_id = $value->price->id;
@@ -196,6 +198,18 @@ class Stripe_payment extends CI_Controller
         $start_date = date("Y-m-d", $subscriptiondata->current_period_start);
         $end_date = date("Y-m-d", $subscriptiondata->current_period_end);
 
+        // Each billing period is recorded once, however many times Stripe delivers invoice.payment_succeeded.
+        $lock_key = 'invoice_' . $invoice->id;
+        $this->_webhook_lock($lock_key);
+        $already = $this->db->where('stripe_subscription_id', $stripe_subscription_id)
+                            ->where('start_date', $start_date)
+                            ->where('price_id', $price_id)   // a package change in the same period is still recorded
+                            ->count_all_results('subscription');
+        if ($already > 0) {
+            $this->_webhook_unlock($lock_key);
+            return;
+        }
+
         $status = $subscriptiondata->status;
         if ($status =='trialing') {
             $renewal_type = 'trialing';
@@ -261,6 +275,7 @@ class Stripe_payment extends CI_Controller
              }
 
              $result = $this->CommonModel->add_data($data_subscription,'subscription');
+             $this->_webhook_unlock($lock_key);
 
             $customer_data = array(
                 'stripe_subscription_id' => $stripe_subscription_id,
@@ -551,8 +566,30 @@ class Stripe_payment extends CI_Controller
         // echo "end date : $subscription_end_date";
     }
 
+    /**
+     * Stripe can deliver the same event more than once: it retries when a delivery fails or times out,
+     * and every enabled webhook endpoint (e.g. two sites on one database) gets its own copy.
+     * A MySQL named lock makes simultaneous copies wait for each other; the handler then checks
+     * whether the payment is already saved. The lock is released by _webhook_unlock() or when the request ends.
+     */
+    private function _webhook_lock($key)
+    {
+        $this->db->query('SELECT GET_LOCK(?, 60) AS got', array('stripe_hook_' . $key));
+    }
+    private function _webhook_unlock($key)
+    {
+        $this->db->query('SELECT RELEASE_LOCK(?) AS released', array('stripe_hook_' . $key));
+    }
+
     public function email_charge_succeeded($charge)
     {
+        // Each charge is recorded (and mailed) once, however many times Stripe delivers charge.succeeded.
+        $lock_key = 'charge_' . $charge->id;
+        $this->_webhook_lock($lock_key);
+        if ($this->db->where('transaction_id', $charge->id)->count_all_results('subscription_payment') > 0) {
+            $this->_webhook_unlock($lock_key);
+            return;
+        }
         //$customer = Stripe_Customer::retrieve($charge->customer);
         $customer = \Stripe\Customer::retrieve($charge->customer);
         $charge_id = $charge->id;
@@ -627,6 +664,7 @@ class Stripe_payment extends CI_Controller
             'coupon_code' => $coupon_code, // newly added lines for coupon entries
         );
         $this->CommonModel->add_data($data_subscription_payment,'subscription_payment');
+        $this->_webhook_unlock($lock_key);
 
         // Start of newly added lines for coupon entries
         if(isset($coupon_code_data->id) && !empty($coupon_code_data->id)){
