@@ -84,7 +84,7 @@ $data = array('title' => 'Subscription | Printadors', 'page_css' => array('new-p
           <div><dt>Billing cycle</dt><dd><?php echo $unit($current_pkg) === 'year' ? 'Yearly' : 'Monthly'; ?></dd></div>
           <div><dt>Subscribed on</dt><dd><?php echo !empty($current->start_date) ? pt_date($current->start_date) : '—'; ?></dd></div>
           <div><dt><?php echo $cancel_at_period_end ? 'Ends on' : 'Next renewal'; ?></dt><dd><?php echo $renews_on ? pt_date($renews_on) : '—'; ?></dd></div>
-          <?php if (!empty($current->coupon_code)) { ?><div><dt>Coupon</dt><dd><?php echo html_escape($current->coupon_code); ?></dd></div><?php } ?>
+          <?php /* Coupons are not shown. */ if (false) { ?><div><dt>Coupon</dt><dd><?php echo html_escape($current->coupon_code); ?></dd></div><?php } ?>
         </dl>
         <?php if ($cancel_at_period_end) { ?>
           <p class="v2-sub-note">As you requested, this subscription will be cancelled at the end of the current period<?php echo $renews_on ? ', on ' . pt_date($renews_on) : ''; ?>. You can keep ordering until then.</p>
@@ -121,7 +121,7 @@ $data = array('title' => 'Subscription | Printadors', 'page_css' => array('new-p
       </nav>
       <?php } else { ?><span></span><?php } ?>
 
-      <?php if (!$subscribed) { ?>
+      <?php /* Coupon entry is hidden (not offered on this page). */ if (false) { ?>
         <form class="v2-coupon" id="couponForm" novalidate>
           <label class="np-sr" for="couponCode">Coupon code</label>
           <input type="text" id="couponCode" class="np-control" placeholder="Coupon code" autocomplete="off" maxlength="40"
@@ -204,7 +204,7 @@ $data = array('title' => 'Subscription | Printadors', 'page_css' => array('new-p
             <?php if ($payments) { foreach (array_reverse($payments) as $pay) { ?>
               <tr data-pay>
                 <td data-label="Package" class="od-main"><span class="od-name"><?php echo html_escape($pay->package_name ? $pay->package_name : 'Subscription'); ?></span>
-                  <?php if (!empty($pay->coupon_code)) { ?><span class="od-cats">Coupon <?php echo html_escape($pay->coupon_code); ?></span><?php } ?></td>
+                  <?php if (false) { /* Coupons are not shown. */ ?><span class="od-cats">Coupon <?php echo html_escape($pay->coupon_code); ?></span><?php } ?></td>
                 <td data-label="Date"><?php echo !empty($pay->date_added) ? pt_date($pay->date_added) : '—'; ?></td>
                 <td data-label="Paid until"><?php echo !empty($pay->current_period_end) ? pt_date($pay->current_period_end) : '—'; ?></td>
                 <td data-label="Amount" class="num"><?php echo '$' . number_format((float) $pay->amount, 2); ?></td>

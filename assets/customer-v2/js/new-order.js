@@ -95,7 +95,7 @@
     $('catGrid').innerHTML = g.items.map(function (s) {
       return '<button type="button" class="np-tile v2-tile" data-sub="' + s.id + '" aria-pressed="' + selected(s.id) + '">' +
         '<span class="np-tile-row">' +
-          (s.icon ? '<img class="v2-tile-ic" src="' + esc(s.icon) + '" alt="" loading="lazy">' : '') +
+          (s.icon ? '<img class="v2-tile-ic" src="' + esc(s.icon) + '" alt="" loading="lazy" onerror="this.remove()">' : '') +
           '<span class="v2-tile-name">' + esc(s.name) + '</span>' +
           '<span class="np-check" aria-hidden="true">' + ICON_CHECK + '</span>' +
         '</span></button>';

@@ -83,8 +83,13 @@ a.od-pill{ text-decoration: none; }
 
 /* ===== Start a project (v2) ===== */
 .v2-tile .np-tile-row{ justify-content: flex-start; gap: 12px; }
-.v2-tile-ic{ width: 30px; height: 30px; flex: none; object-fit: contain; }
-.v2-tile-name{ flex: 1; min-width: 0; }
+/* Beats the mockup rule ".np-tile img" (full width, 16:10, cropped), which stretched the icons and hid the names. */
+.np-tile .v2-tile-ic{ display: block; width: 30px; height: 30px; aspect-ratio: auto; flex: none; object-fit: contain; background: none; }
+.v2-tile-name{ flex: 1; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 600px){
+  .v2-tile .np-tile-row{ gap: 8px; padding-left: 10px; padding-right: 10px; }
+  .np-tile .v2-tile-ic{ width: 24px; height: 24px; }
+}
 .np-field.v2-off{ display: none; }
 .v2-help-under{ margin: 6px 0 0; }
 .v2-mt{ margin-top: 14px; }
