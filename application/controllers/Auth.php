@@ -66,9 +66,8 @@ class Auth extends CI_Controller
         $price = \Stripe\Price::retrieve($package->price_id);
         if (isset($price->unit_amount)) { $unit_amount = (int) $price->unit_amount; }
         if (!empty($price->currency)) { $currency = strtolower($price->currency); }
-        if (isset($price->recurring->interval)) {
-          $monthly = ($price->recurring->interval === 'month' && (int) $price->recurring->interval_count === 1);
-        }
+        // Monthly vs annual comes from the package the customer picked (time_period), not from the
+        // Stripe price's interval: test prices may renew daily, which skipped the first-month price.
       } catch (\Exception $e) {
         // Fall back to the package row.
       }

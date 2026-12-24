@@ -3626,16 +3626,38 @@ class Customer extends CI_Controller{
   }
 
   public function checkout(){
-    $this->check_login();
+    // Customers without a plan buy one here too (from customer/register_type), so check_login(),
+    // which sends them to register_type, is not used: only a signed-in customer is required.
+    if (!$this->aauth->is_loggedin() || !$this->aauth->is_customer()) { redirect('login'); }
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') { redirect('customer/upgrade_package'); }
+    $customer_information = $this->CustomerModel->get_customer_details();
+    if (!$customer_information) { redirect('login'); }
+    // Messages go back to the page the customer bought from (upgrade_package sends planless customers on to register_type).
+    $back = (!empty($customer_information->subscribed) || !empty($customer_information->is_pay_as_you_go_selected)) ? 'customer/upgrade_package' : 'customer/register_type';
+    $refuse = function ($message) use ($back) {
+      $this->session->set_flashdata('error', 1);
+      $this->session->set_flashdata('message', $message);
+      redirect($back);
+    };
+    // One subscription at a time: customers with a plan change it with change_package.
+    if (!empty($customer_information->subscribed)) {
+      $refuse('You already have an active plan. To switch, choose "Change to this package" on the Subscription page.');
+    }
+    if ($this->_plan_is_starting($customer_information)) {
+      $refuse('Your payment went through and your plan is being switched on. This page will update in a moment.');
+    }
+    if (empty($_POST['stripeToken'])) {
+      $refuse('The card details did not come through. Please try again.');
+    }
     // Package, price and user come from the server, not from the posted form:
     // only an active package can be bought, at its own Stripe price.
     $package_id = (int) $this->input->post('package_id');
     $checkout_package = $package_id ? $this->CommonModel->get_package_details($package_id) : null;
     if (!$checkout_package || $checkout_package->status !== 'active' || empty($checkout_package->price_id)) {
-      $this->session->set_flashdata('error', 1);
-      $this->session->set_flashdata('message',  'That package is not available. Please choose another one.');
-      redirect('customer/upgrade_package');
+      $refuse('That package is not available. Please choose another one.');
     }
+    // First plan for a new customer: monthly plans start at the signup price (see _start_plan_subscription).
+    $first_month = $this->_gets_first_month_price($customer_information);
     $amount = $checkout_package->price;
     $package_name = $checkout_package->name;
     $price_id = $checkout_package->price_id;
@@ -3724,31 +3746,13 @@ class Customer extends CI_Controller{
     // }
 
     try{
-      if($coupon_code){
-        $stripe_subscription = \Stripe\Subscription::create([
-            'customer' => $customer->id,
-            'items' => [[
-              'price' => $price_id,
-            ]],
-            'discounts' => [['coupon' => ($coupon_code) ? $coupon_code : '' ]],
-            // 'trial_period_days' => 7,
-
-        ]);
-      }else{
-        $stripe_subscription = \Stripe\Subscription::create([
-            'customer' => $customer->id,
-            'items' => [[
-              'price' => $price_id,
-            ]],
-            // 'trial_period_days' => 7,
-
-        ]);
-      }
+      // Previously: Subscription::create with the price (and the coupon in 'discounts').
+      $stripe_subscription = $this->_start_plan_subscription($customer->id, $checkout_package, $coupon_code, $first_month);
     }catch (Exception $e){
       $error = $e->getMessage();
       $this->session->set_flashdata('error', 1);
       $this->session->set_flashdata('message',  "$error");
-      redirect('customer/upgrade_package');
+      redirect($back);
     }
 
     // echo $stripe_subscription->id;
@@ -3828,11 +3832,11 @@ class Customer extends CI_Controller{
 
       $this->session->set_flashdata('info', 1);
       $this->session->set_flashdata('message',  'Subscribed  Succesfully!');
-      redirect('customer/upgrade_package');
+      redirect($back);
     }else{
       $this->session->set_flashdata('error', 1);
       $this->session->set_flashdata('message',  'Failed to Subscribed!');
-        redirect('customer/upgrade_package');
+        redirect($back);
     }
   }
 
@@ -4179,12 +4183,193 @@ class Customer extends CI_Controller{
         $data['user_id'] = base64_encode($this->aauth->get_user_id());
         $this->load->view('reset_password',$data);
       }else{
-        $data['customer_details'] = $this->CustomerModel->get_customer_details();
-        $data['packages'] = $this->CustomerModel->list_package();
+        $customer = $this->CustomerModel->get_customer_details();
+        // Customers with a plan manage it on the Subscription page.
+        if ($customer && !empty($customer->subscribed)) { redirect('customer/upgrade_package'); }
+        $data['customer_details'] = $customer;
         $data['publishable_key'] = $this->stripe_publishable_key;
-        $data['stripe_secret_key'] = $this->stripe_secret_key;
-        $this->load->view('customernew/register_type',$data);
+        // New design (assets/customer-v2). Previous design: 'customernew/register_type'.
+        $this->_register_type_v2($data);
       }
+    }
+  }
+
+  /**
+   * Builds the v2 "Choose your plan" page (customer_v2/register_type) for customers without a plan:
+   * Application | Shopify × Monthly | Annual, same choices as the signup plan step.
+   * Each plan posts to customer/checkout (Stripe Checkout token), which takes the price from the database.
+   */
+  private function _register_type_v2($data){
+    $this->load->helper('portal');
+    $customer = $data['customer_details'];
+    $user_id = $this->aauth->get_user_id();
+    $user = $this->aauth->get_user($user_id);
+
+    // Paid a moment ago: the Stripe webhook marks the account subscribed shortly after payment.
+    $data['activating'] = $this->_plan_is_starting($customer);
+
+    $intro = $this->_monthly_first_payment();
+    $gets_intro = $this->_gets_first_month_price($customer);
+    $services = $this->CommonModel->list_services();
+    $rows = $this->db->where('status', 'active')->where('price_id !=', '')->where_in('time_period', array(1, 12))
+                     ->order_by('no_of_designer', 'asc')->order_by('price', 'asc')->get('package')->result();
+    $plans = array();
+    $designers = array('application' => array(), 'shopify' => array());
+    $monthly_price = array();
+    foreach ($rows as $p) {
+      $type = ($p->package_type === 'shopify') ? 'shopify' : 'application';
+      $cycle = ((int) $p->time_period === 12) ? 'annual' : 'monthly';
+      $n = (int) $p->no_of_designer;
+      $price = (float) $p->price;
+      $designers[$type][$n] = $n;
+      if ($cycle === 'monthly') { $monthly_price[$type . '|' . $n] = $price; }
+      $features = array();
+      foreach ($services as $s) {
+        if (isset($s->slug) && $s->slug === 'active_task_at_a_time') {
+          $features[] = array('name' => $n . ' active ' . ($n === 1 ? 'task' : 'tasks') . ' at a time', 'on' => true);
+        } else {
+          $features[] = array('name' => $s->name, 'on' => (bool) $this->CommonModel->check_package_service($p->id, $s->id));
+        }
+      }
+      $has_intro = ($cycle === 'monthly' && $gets_intro && abs($price - $intro) > 0.001);
+      $plans[] = array(
+        'id'        => (int) $p->id,
+        'name'      => $p->name,
+        'type'      => $type,
+        'cycle'     => $cycle,
+        'designers' => $n,
+        'price'     => $price,
+        'intro'     => $has_intro,
+        'first'     => $has_intro ? $intro : $price,
+        'features'  => $features,
+      );
+    }
+    // Yearly saving compared with twelve monthly payments of the same plan size.
+    foreach ($plans as $i => $pl) {
+      $key = $pl['type'] . '|' . $pl['designers'];
+      $plans[$i]['save'] = ($pl['cycle'] === 'annual' && isset($monthly_price[$key])) ? max(0, $monthly_price[$key] * 12 - $pl['price']) : 0;
+    }
+    foreach ($designers as $t => $list) { $designers[$t] = array_values($list); }
+
+    // Starting point: ?type= / ?billing= / ?designer= when they match a plan, else the first plan.
+    $type = $this->input->get('type') === 'shopify' ? 'shopify' : 'application';
+    if (!$designers[$type]) { $type = $designers['application'] ? 'application' : 'shopify'; }
+    $billing = $this->input->get('billing') === 'annual' ? 'annual' : 'monthly';
+    $designer = (int) $this->input->get('designer');
+    if (!in_array($designer, $designers['application'], true)) { $designer = $designers['application'] ? $designers['application'][0] : 1; }
+
+    $data['plans'] = $plans;
+    $data['designers'] = $designers;
+    $data['plan_type'] = $type;
+    $data['billing'] = $billing;
+    $data['designer'] = $designer;
+    $data['intro'] = $intro;
+    $data['gets_intro'] = $gets_intro;
+    $data['checkout_email'] = !empty($user->email) ? $user->email : '';
+    $data['customer_name'] = $customer ? trim($customer->first_name) : '';
+    $this->load->view('customer_v2/register_type', $data);
+  }
+
+  /** First payment of a monthly plan (system variable monthly_first_payment, $50 when not set). Same as Auth. */
+  private function _monthly_first_payment(){
+    $value = $this->aauth->get_system_var('monthly_first_payment');
+    return (is_numeric($value) && $value > 0) ? (float) $value : 50.0;
+  }
+
+  /**
+   * The signup offer (first month at the introductory price) is for customers starting their first plan:
+   * no plan, not a pay-as-you-go account, and no subscription before.
+   */
+  private function _gets_first_month_price($customer){
+    if (!$customer || !empty($customer->subscribed) || !empty($customer->is_pay_as_you_go_selected)) { return false; }
+    return $this->db->where('user_id', (int) $customer->user_id)->count_all_results('subscription') === 0;
+  }
+
+  /** A subscription was just paid and Stripe has not confirmed it to us yet (the webhook sets subscribed). */
+  private function _plan_is_starting($customer){
+    if (!$customer || !empty($customer->subscribed) || empty($customer->stripe_subscription_id)) { return false; }
+    try {
+      $sub = \Stripe\Subscription::retrieve($customer->stripe_subscription_id);
+      return in_array($sub->status, array('active', 'trialing'), true);
+    } catch (Exception $e) {
+      return false;
+    }
+  }
+
+  /**
+   * Starts a subscription on the package's own Stripe price (same rules as Auth::_start_signup_subscription).
+   * $first_month: monthly plans are charged the introductory amount first, then the plan price —
+   * more expensive plans through a one-time coupon, cheaper ones through a separate one-time charge
+   * for the difference, so the invoice keeps a single line on the package price (the webhook reads it).
+   */
+  private function _start_plan_subscription($stripe_customer_id, $package, $coupon_code, $first_month){
+    $coupon_code = trim((string) $coupon_code);
+    $unit_amount = (int) round(((float) $package->price) * 100);
+    $currency = 'usd';
+    $monthly = ((int) $package->time_period === 1);
+    try {
+      $price = \Stripe\Price::retrieve($package->price_id);
+      if (isset($price->unit_amount)) { $unit_amount = (int) $price->unit_amount; }
+      if (!empty($price->currency)) { $currency = strtolower($price->currency); }
+      // Monthly vs annual comes from the package (time_period), not the Stripe price's interval.
+    } catch (\Exception $e) {
+      // Fall back to the package row.
+    }
+
+    $discounts = array();
+    $setup_fee = 0;
+    $intro = (int) round($this->_monthly_first_payment() * 100);
+    $amount_off = $unit_amount - $intro;
+    if ($first_month && $monthly && $amount_off < 0) {
+      $setup_fee = -$amount_off;
+    }
+    if ($first_month && $monthly && $amount_off > 0) {
+      $intro_coupon = 'first_payment_' . $currency . '_' . $amount_off;
+      try {
+        \Stripe\Coupon::retrieve($intro_coupon);
+      } catch (\Stripe\Exception\InvalidRequestException $e) {
+        \Stripe\Coupon::create(array(
+          'id'         => $intro_coupon,
+          'amount_off' => $amount_off,
+          'currency'   => $currency,
+          'duration'   => 'once',
+          'name'       => 'First month at $' . number_format($intro / 100, 2),
+        ));
+      }
+      $discounts[] = array('coupon' => $intro_coupon);
+    }
+    if ($coupon_code !== '') {
+      $discounts[] = array('coupon' => $coupon_code);
+    }
+
+    $params = array(
+      'customer' => $stripe_customer_id,
+      'items'    => array(array('price' => $package->price_id)),
+      'metadata' => array('package_id' => (string) $package->id, 'plan' => $monthly ? 'monthly' : 'annual'),
+    );
+    if (count($discounts) === 1) {
+      $params['coupon'] = $discounts[0]['coupon'];
+    } elseif ($discounts) {
+      $params['discounts'] = $discounts;
+    }
+
+    $setup_charge = null;
+    if ($setup_fee > 0) {
+      $setup_charge = \Stripe\Charge::create(array(
+        'amount'      => $setup_fee,
+        'currency'    => $currency,
+        'customer'    => $stripe_customer_id,
+        'description' => 'First month of ' . $package->name . ' (first payment ' . strtoupper($currency) . ' ' . number_format($intro / 100, 2) . ' in total)',
+        'metadata'    => array('package_id' => (string) $package->id, 'plan' => 'monthly_first_payment'),
+      ));
+    }
+    try {
+      return \Stripe\Subscription::create($params);
+    } catch (\Exception $e) {
+      if ($setup_charge) {
+        try { \Stripe\Refund::create(array('charge' => $setup_charge->id)); } catch (\Exception $ignore) { }
+      }
+      throw $e;
     }
   }
 

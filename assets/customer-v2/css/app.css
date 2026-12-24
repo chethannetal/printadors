@@ -297,3 +297,29 @@ a.od-pill{ text-decoration: none; }
 /* ---------- Edit order ---------- */
 .v2-type-fixed{ display: grid; gap: 6px; justify-items: start; }
 #editForm .vp-feature-block{ margin-bottom: 16px; }
+
+/* ---------- Choose your plan (customer_v2/register_type.php) ---------- */
+.rt-controls{ display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 22px; margin-top: 22px; }
+.rt-group{ margin: 0; padding: 0; border: 0; min-width: 0; }
+.rt-group[hidden]{ display: none; }
+.rt-group legend{ margin: 0 0 6px; padding: 0; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.rt-group .np-seg{ flex-wrap: wrap; max-width: 100%; }
+.rt-group .np-seg span{ padding: 8px 16px; }
+.rt-tag{ margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: var(--np-teal-soft); color: var(--np-teal); font-size: 10px; font-style: normal; font-weight: 800; letter-spacing: .04em; vertical-align: 1px; }
+.np-seg input:checked + span .rt-tag{ background: color-mix(in srgb, var(--panel) 22%, transparent); color: var(--panel); }
+.rt-offer{ margin: 18px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--np-teal-soft); color: var(--ink-soft); font-size: 13.5px; line-height: 1.5; }
+.rt-offer strong{ color: var(--np-teal); }
+.rt-page .subscription-plans[hidden]{ display: none; }
+.rt-page .subscription-plan[hidden]{ display: none; }
+.rt-page .subscription-plan-price{ margin-bottom: 6px; padding-bottom: 0; border-bottom: 0; }
+.rt-then{ margin: 0 0 18px; padding-bottom: 17px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.rt-page .bl-notfound{ margin-top: 16px; }
+.rt-note{ margin: 22px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.rt-activating{ margin-top: 20px; }
+@media (max-width: 700px){
+  .rt-controls{ flex-direction: column; align-items: stretch; }
+  .rt-group .np-seg{ display: flex; }
+  .rt-group .np-seg label{ flex: 1 1 0; text-align: center; }
+}
+.rt-topnav .topnav-inner{ justify-content: space-between; }
+.rt-topnav .top-actions{ margin-left: auto; }
