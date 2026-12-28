@@ -9,7 +9,7 @@
  * styles → dashboard → page CSS → customer-theme → app (our overrides, always last).
  */
 $v2   = base_url() . 'assets/customer-v2/';
-$ver  = '20261228';
+$ver  = '20261228b';
 $css  = array_merge(array('styles', 'dashboard'), isset($page_css) ? (array) $page_css : array(), array('customer-theme', 'app'));
 ?>
 <meta charset="UTF-8">

@@ -10,10 +10,13 @@
  * @var string $payment_result  Stripe charge status when arriving from checkout ('' otherwise)
  * @var string $payment_error   Stripe failure message
  * @var bool   $from_checkout
+ * @var string $number          (optional) invoice number shown, e.g. RUSH-12 for a rush payment
+ * @var bool   $is_rush         (optional) rush-order payment made later (Customer::rush_invoice_details)
  */
 $base  = base_url();
 $money = function ($n) { return '$' . number_format((float) $n, 2); };
-$num   = 'INV-' . (int) $invoice->id;
+$num   = !empty($number) ? $number : 'INV-' . (int) $invoice->id;
+$is_rush = !empty($is_rush);
 $paid  = ((int) $invoice->payment_status === 1);
 $total = (float) $invoice->grand_total;
 $date  = !empty($invoice->date_added) ? pt_date($invoice->date_added) : '';
@@ -137,7 +140,7 @@ $data = array('title' => $num . ' | Invoice | Printadors', 'page_css' => array('
           </table>
 
           <dl class="bl-totals">
-            <?php if (!$subscribed) { ?>
+            <?php if (!$subscribed && !$is_rush) { ?>
               <div><dt>Subtotal</dt><dd><?php echo $money($invoice->sub_total); ?></dd></div>
             <?php } ?>
             <div><dt>Rush order charges</dt><dd><?php echo $money($invoice->priority_total); ?></dd></div>

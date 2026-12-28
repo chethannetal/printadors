@@ -2937,9 +2937,98 @@ class Customer extends CI_Controller{
         if ($issued > $stats['last']) { $stats['last'] = $issued; }
       }
     }
+    // Rush payments made later from the orders list (customer/make_rush_order) are stored in
+    // rush_order_invoices, not in invoices, so they are added here with their own invoice page.
+    foreach ($this->_rush_invoices() as $r) {
+      $issued = !empty($r->date_added) ? date('Y-m-d', strtotime($r->date_added)) : '';
+      $amount = (float) $r->rush_order_amount;
+      $list[] = array(
+        'id'      => (int) $r->id,
+        'number'  => 'RUSH-' . (int) $r->id,
+        'project' => (trim((string) $r->order_name) !== '' ? trim((string) $r->order_name) : 'Order #' . (int) $r->order_id) . ' (rush order)',
+        'orders'  => array((int) $r->order_id),
+        'issued'  => $issued,
+        'method'  => '',
+        'amount'  => $amount,
+        'status'  => 'Paid',
+        'url'     => base_url() . 'customer/rush_invoice_details?id=' . (int) $r->id,
+      );
+      $stats['count']++;
+      $stats['paid'] += $amount;
+      if (substr($issued, 0, 4) === $year) { $stats['year'] += $amount; $stats['year_count']++; }
+      if ($issued > $stats['last']) { $stats['last'] = $issued; }
+    }
     $data['invoices'] = $list;
     $data['stats'] = $stats;
     $this->load->view('customer_v2/invoices', $data);
+  }
+
+  /** Paid rush-order payments of the logged-in customer (one row, or all when $id is false). */
+  private function _rush_invoices($id = false){
+    $this->db->select('r.*, o.order_name, o.sub_category')
+      ->from('rush_order_invoices r')
+      ->join('orders o', 'o.id = r.order_id', 'left')
+      ->where('r.customer_user_id', (int) $this->aauth->get_user_id())
+      ->where('r.rush_order_payment_status', 'succeeded');
+    if ($id !== false) { $this->db->where('r.id', (int) $id); }
+    return $this->db->order_by('r.id', 'DESC')->get()->result();
+  }
+
+  /** Invoice page for a rush payment (customer_v2/invoice_details with one rush-fee line). */
+  public function rush_invoice_details(){
+    $this->check_login();
+    $rows = $this->_rush_invoices((int) $this->input->get('id'));
+    $r = $rows ? $rows[0] : null;
+    if (!$r) { show_404(); }
+    $this->load->helper('portal');
+    $customer = $this->CustomerModel->get_customer_details();
+    $amount = (float) $r->rush_order_amount;
+
+    // Card / bank etc. from Stripe, as on the order invoices (falls back to "Card").
+    $method = '';
+    if (!empty($r->payment_intent_id) && class_exists('Stripe\Stripe')) {
+      try {
+        \Stripe\Stripe::setApiKey($this->stripe_secret_key);
+        $intent = \Stripe\PaymentIntent::retrieve($r->payment_intent_id);
+        if (!empty($intent->charges->data[0]->payment_method_details->type)) {
+          $method = str_replace('_', ' ', $intent->charges->data[0]->payment_method_details->type);
+        }
+      } catch (Exception $e) {
+        $method = '';
+      }
+    }
+    $invoice = (object) array(
+      'id' => (int) $r->id, 'order_name' => (string) $r->order_name, 'payment_status' => 1,
+      'grand_total' => $amount, 'sub_total' => 0, 'priority_total' => $amount, 'tax_total' => 0,
+      'date_added' => $r->date_added, 'payment_method' => $method, 'payment_intent_id' => (string) $r->payment_intent_id,
+    );
+    $sub = !empty($r->sub_category) ? $this->CommonModel->get_sub_category_details($r->sub_category) : null;
+    $lines = array(array(
+      'order_id' => (int) $r->order_id,
+      'name'     => trim((string) $r->order_name) !== '' ? $r->order_name : 'Order #' . (int) $r->order_id,
+      'category' => 'Rush order fee' . (!empty($sub->name) ? ' · ' . $sub->name : ''),
+      'rush'     => true, 'price' => 0, 'rush_fee' => $amount, 'total' => $amount, 'files' => array(),
+    ));
+
+    $bill_to = array();
+    if (!empty($customer->id)) {
+      $addr = $this->CommonModel->get_address($customer->id, 'customer');
+      if ($addr) {
+        $street = trim(implode(', ', array_filter(array(trim((string) $addr->address1), trim((string) $addr->address2)))));
+        $city   = !empty($addr->city) ? $this->CommonModel->get_location_name($addr->city) : '';
+        $state  = !empty($addr->state) ? $this->CommonModel->get_location_name($addr->state) : '';
+        $country = !empty($addr->country) ? $this->CommonModel->get_location_name($addr->country) : '';
+        $place  = implode(', ', array_filter(array($city, $state, $country)));
+        if (!empty($addr->zipcode)) { $place .= ($place !== '' ? ' - ' : '') . $addr->zipcode; }
+        $bill_to = array_values(array_filter(array($street, $place)));
+      }
+    }
+
+    $this->load->view('customer_v2/invoice_details', array(
+      'invoice' => $invoice, 'customer' => $customer, 'subscribed' => false, 'lines' => $lines, 'bill_to' => $bill_to,
+      'payment_result' => '', 'payment_error' => '', 'from_checkout' => false,
+      'number' => 'RUSH-' . (int) $r->id, 'is_rush' => true,
+    ));
   }
 
   public function invoice_details(){

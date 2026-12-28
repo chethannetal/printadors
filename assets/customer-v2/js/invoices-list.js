@@ -7,7 +7,7 @@
   if (!cfg || !T) return;
 
   var STATUS_CLASS = { Paid: 'ready', Pending: 'todo' };
-  var url = function (r) { return cfg.base + 'customer/invoice_details?id=' + encodeURIComponent(r.id); };
+  var url = function (r) { return r.url ? r.url : cfg.base + 'customer/invoice_details?id=' + encodeURIComponent(r.id); };
   var orderRefs = function (r) { return r.orders.map(function (id) { return 'Order #' + id; }).join(', '); };
   var cmp = function (key) { return function (a, b) { return a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0; }; };
 
