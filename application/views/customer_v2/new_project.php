@@ -28,6 +28,7 @@ $config = array(
   'saveUrl'       => $base . 'customer/new_project_save',
   'draftsUrl'     => $subscribed ? $base . 'customer/unpaid_orders' : $base . 'customer/quotation',
   'subscribed'    => (bool) $subscribed,
+  'shopify'       => !empty($is_shopify),   // line items show only description + attachments
   'rushAmount'    => (float) $rush_amount,
   'packagePrice'  => (float) $package_price,
   'categories'    => $categories,
@@ -146,8 +147,8 @@ $data = array('page_css' => array('new-project', 'lightbox'));
             <div class="np-sum-list" id="sumList"></div>
             <dl class="np-sum-stats">
               <div><dt>Line items</dt><dd id="sumCount">0</dd></div>
-              <?php if ($subscribed) { ?><div><dt>Earliest due date</dt><dd id="sumDue">Not set</dd></div><?php } ?>
-              <div><dt>Rush order total</dt><dd id="sumRush"><?php echo $subscribed ? '$0.00' : 'Quoted'; ?></dd></div>
+              <?php if ($subscribed && empty($is_shopify)) { ?><div><dt>Earliest due date</dt><dd id="sumDue">Not set</dd></div><?php } ?>
+              <div<?php echo !empty($is_shopify) ? ' hidden' : ''; ?>><dt>Rush order total</dt><dd id="sumRush"><?php echo $subscribed ? '$0.00' : 'Quoted'; ?></dd></div>
               <div class="total"><dt><?php echo $subscribed ? 'Total payable' : 'Price'; ?></dt><dd id="sumTotal"><?php echo $subscribed ? '$0.00' : 'Quoted after review'; ?></dd></div>
             </dl>
             <button type="button" class="np-btn np-btn-ghost np-wide js-draft">Save draft</button>

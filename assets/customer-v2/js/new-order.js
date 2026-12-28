@@ -12,6 +12,7 @@
   if (!cfg) return;
   var $ = function (id) { return document.getElementById(id); };
   var form = $('npForm');
+  var SHOP = !!cfg.shopify;     // Shopify customers: only description + attachments per line item
 
   /* ---------- helpers ---------- */
   function esc(s) {
@@ -133,7 +134,7 @@
       return '<option value="' + esc(o.id) + '"' + (String(val) === String(o.id) ? ' selected' : '') + '>' + esc(o.name) + '</option>';
     }).join('');
   }
-  function field(show, html) { return '<div class="np-field' + (show ? '' : ' v2-off') + '"' + (show ? '' : ' hidden') + '>' + html + '</div>'; }
+  function field(show, html) { show = show && !SHOP; return '<div class="np-field' + (show ? '' : ' v2-off') + '"' + (show ? '' : ' hidden') + '>' + html + '</div>'; }
 
   function liTemplate(it, pre) {
     var s = SUBS[it.subId].sub, n = it.uid;
@@ -165,7 +166,7 @@
       '</div>' +
       '<div class="np-li-bodywrap"><div class="np-li-body" id="lib-' + n + '"><div class="np-li-inner"><div class="np-form">' +
 
-        '<div class="np-field full" data-req="chips"><span class="np-label" id="outl-' + n + '">Desired output files<span class="np-req" aria-hidden="true">*</span></span>' +
+        '<div class="np-field full" data-req="chips"' + (SHOP ? ' hidden' : '') + '><span class="np-label" id="outl-' + n + '">Desired output files<span class="np-req" aria-hidden="true">*</span></span>' +
           '<span class="np-help">Choose every format you need.</span>' +
           '<div class="np-chips" role="group" aria-labelledby="outl-' + n + '">' +
             cfg.lists.output_file.map(function (o) {
@@ -181,12 +182,12 @@
         field(s.orientation, '<label class="np-label" for="ori-' + n + '">Orientation<span class="np-req" aria-hidden="true">*</span></label><select id="ori-' + n + '" class="np-control li-orientation">' + opts(cfg.lists.orientation, 'Select orientation', pre.orientation) + '</select><p class="np-err">Choose an orientation.</p>').replace('class="np-field', 'data-req="select" class="np-field') +
 
         (cfg.subscribed
-          ? '<div class="np-field" data-req="date"><label class="np-label" for="due-' + n + '">Due date<span class="np-req" aria-hidden="true">*</span></label>' +
+          ? '<div class="np-field" data-req="date"' + (SHOP ? ' hidden' : '') + '><label class="np-label" for="due-' + n + '">Due date<span class="np-req" aria-hidden="true">*</span></label>' +
             '<input type="date" id="due-' + n + '" class="np-control li-due" min="' + isoDate(s.due_days) + '" value="' + due + '">' +
             '<span class="np-help v2-help-under">Earliest available: ' + esc(fmtDate(isoDate(s.due_days))) + '</span><p class="np-err">Pick a due date on or after ' + esc(fmtDate(isoDate(s.due_days))) + '.</p></div>'
           : '') +
 
-        '<div class="np-field full"><label class="np-switch"><input type="checkbox" class="li-rush" value="1"' + (pre.rush ? ' checked' : '') + '>' +
+        '<div class="np-field full"' + (SHOP ? ' hidden' : '') + '><label class="np-switch"><input type="checkbox" class="li-rush" value="1"' + (pre.rush && !SHOP ? ' checked' : '') + '>' +
           '<span class="track" aria-hidden="true"></span><span><b>Rush order</b><small>Need a quick turnaround on this order?' +
           (cfg.rushAmount ? ' This adds ' + money(cfg.rushAmount) + ' to this item.' : ' Any rush charge is included in your quotation.') + '</small></span></label></div>' +
 
@@ -207,14 +208,15 @@
 
         '<div class="np-field full">' +
           (existingAtt ? '<span class="np-label">Saved attachments</span><div class="np-attach v2-existing-list">' + existingAtt + '</div>' : '') +
-          '<label class="np-check-row' + (existingAtt ? ' v2-mt' : '') + '"><input type="checkbox" class="li-attach-toggle"><span>' + (existingAtt ? 'Add more attachments?' : 'Are there any attachments?') + '</span></label>' +
-          '<div class="np-attach li-attach-box" hidden><div class="np-attach-head"><span></span><span>Description</span><span>Attachment</span><span></span></div>' +
-            '<div class="li-attach-rows"></div>' +
+          '<label class="np-check-row' + (existingAtt ? ' v2-mt' : '') + '"' + (SHOP ? ' hidden' : '') + '><input type="checkbox" class="li-attach-toggle"' + (SHOP ? ' checked' : '') + '><span>' + (existingAtt ? 'Add more attachments?' : 'Are there any attachments?') + '</span></label>' +
+          (SHOP ? '<span class="np-label' + (existingAtt ? ' v2-mt' : '') + '">' + (existingAtt ? 'Add more attachments' : 'Attachments') + '</span>' : '') +
+          '<div class="np-attach li-attach-box"' + (SHOP ? '' : ' hidden') + '><div class="np-attach-head"><span></span><span>Description</span><span>Attachment</span><span></span></div>' +
+            '<div class="li-attach-rows">' + (SHOP ? attachRow() : '') + '</div>' +
             '<div class="np-attach-foot"><button type="button" class="np-btn np-btn-ghost np-sm li-attach-add">Add more attachments</button></div></div>' +
         '</div>' +
 
       '</div>' +
-      '<div class="np-li-total"><span>Line item total</span><span>Rush order charges <b class="li-total-val">$0.00</b></span></div>' +
+      '<div class="np-li-total"' + (SHOP ? ' hidden' : '') + '><span>Line item total</span><span>Rush order charges <b class="li-total-val">$0.00</b></span></div>' +
       '</div></div></div></article>';
   }
 
@@ -310,9 +312,11 @@
     var t = totals();
     var ready = items.filter(function (it) { return missing(it) === 0; }).length;
     $('sumCount').textContent = items.length;
-    if (cfg.subscribed) {
+    if (cfg.subscribed && $('sumDue')) {
       var dates = items.map(function (it) { return it.el.querySelector('.li-due').value; }).filter(Boolean).sort();
       $('sumDue').textContent = dates.length ? fmtDate(dates[0]) : 'Not set';
+    }
+    if (cfg.subscribed) {
       $('sumRush').textContent = money(t.prio);
       $('sumTotal').textContent = money(t.grand);
       $('barSub').textContent = 'Total payable ' + money(t.grand);
@@ -534,13 +538,13 @@
     $('previewItems').innerHTML = items.map(function (it, i) {
       var q = function (s) { return it.el.querySelector(s); }, s = SUBS[it.subId].sub;
       var outs = Array.prototype.map.call(it.el.querySelectorAll('.li-out:checked'), function (c) { return optName(cfg.lists.output_file, c.value); });
-      var rows = [['Output files', outs.join(', ') || 'Not selected']];
-      if (s.sizes) rows.push(['Dimensions', q('.li-width').value + ' × ' + q('.li-height').value + ' ' + q('.li-sizes').value]);
-      if (s.medium) rows.push(['Medium', optName(cfg.lists.medium, q('.li-medium').value)]);
-      if (s.style) rows.push(['Style', optName(cfg.lists.style, q('.li-style').value)]);
-      if (s.orientation) rows.push(['Orientation', optName(cfg.lists.orientation, q('.li-orientation').value)]);
-      if (cfg.subscribed) rows.push(['Due date', fmtDate(q('.li-due').value)]);
-      rows.push(['Rush order', rushOn(it) ? 'Yes' + (cfg.rushAmount ? ' — ' + money(cfg.rushAmount) : '') : 'No']);
+      var rows = SHOP ? [] : [['Output files', outs.join(', ') || 'Not selected']];
+      if (s.sizes && !SHOP) rows.push(['Dimensions', q('.li-width').value + ' × ' + q('.li-height').value + ' ' + q('.li-sizes').value]);
+      if (s.medium && !SHOP) rows.push(['Medium', optName(cfg.lists.medium, q('.li-medium').value)]);
+      if (s.style && !SHOP) rows.push(['Style', optName(cfg.lists.style, q('.li-style').value)]);
+      if (s.orientation && !SHOP) rows.push(['Orientation', optName(cfg.lists.orientation, q('.li-orientation').value)]);
+      if (cfg.subscribed && !SHOP) rows.push(['Due date', fmtDate(q('.li-due').value)]);
+      if (!SHOP) rows.push(['Rush order', rushOn(it) ? 'Yes' + (cfg.rushAmount ? ' — ' + money(cfg.rushAmount) : '') : 'No']);
       rows.push(['Description', q('.li-desc').textContent.trim()]);
       var atts = Array.prototype.map.call(it.el.querySelectorAll('[data-existing] .v2-file-name'), function (x) { return x.textContent; });
       if (q('.li-attach-toggle').checked) {

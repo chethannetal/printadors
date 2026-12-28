@@ -261,6 +261,8 @@ class Customer extends CI_Controller{
 
     // Shopify-package customers see Shopify categories; everyone else sees subscription categories.
     $package_type = $this->_category_package_type($limit);
+    // Shopify customers only fill in a description and attachments per design type.
+    $data['is_shopify'] = ($package_type === 'shopify');
     $categories = array();
     $category_list = $this->CommonModel->category_list($package_type);
     if ($category_list) {
