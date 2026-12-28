@@ -1783,7 +1783,91 @@ class Customer extends CI_Controller{
     }
 
     // redirect("customer/invoice_details?payment_intent=$payment_intent_id&id=$invoice_id");
-    redirect("welcome/payment_notification?payment_intent=$payment_intent_id&id=$invoice_id");
+    // Previous result page: welcome/payment_notification (public site design). Now the v2 customer page.
+    redirect('customer/payment_result?payment_intent=' . rawurlencode((string) $payment_intent_id)
+      . (!empty($invoice_id) ? '&id=' . (int) $invoice_id : '')
+      . (!empty($order_temp_id) ? '&draft=' . (int) $order_temp_id : ''));
+  }
+
+  /**
+   * Result page after paying for a new order (v2 design, customer_v2/payment_result).
+   * update_payment() has already recorded the payment and created the orders; this page only reads.
+   * Shows: succeeded (orders created + invoice), processing/pending, failed, or "could not confirm".
+   */
+  public function payment_result(){
+    $this->check_login();
+    $this->load->helper('portal');
+    $base = base_url();
+    $user_id = (int) $this->aauth->get_user_id();
+    $customer = $this->CustomerModel->get_customer_details();
+    $subscribed = !empty($customer->subscribed) && $customer->subscribed == 1;
+    $pi = (string) $this->input->get('payment_intent');
+    $invoice_id = (int) $this->input->get('id');
+    $draft_id = (int) $this->input->get('draft');
+
+    $state = 'unknown';
+    $message = '';
+    $invoice = $invoice_id ? $this->CommonModel->get_invoice_details($invoice_id) : null;
+    if ($invoice && (int) $invoice->customer_user_id === $user_id && $pi !== '' && (string) $invoice->payment_intent_id === $pi) {
+      $state = 'succeeded';
+    } else {
+      $invoice = null;
+      if ($pi !== '') {
+        try {
+          \Stripe\Stripe::setApiVersion('2020-03-02');
+          \Stripe\Stripe::setApiKey($this->stripe_secret_key);
+          $intent = \Stripe\PaymentIntent::retrieve($pi);
+          // Only the customer's own payments (same Stripe customer as create_payment uses).
+          if (!empty($customer->stripe_payment_intent_customer_id) && (string) $intent->customer === (string) $customer->stripe_payment_intent_customer_id) {
+            $status = (string) $intent->status;
+            foreach ($intent->charges->data as $charge) { $status = (string) $charge->status; $message = (string) $charge->failure_message; }
+            if (in_array($status, array('processing', 'pending'), true)) { $state = 'processing'; }
+            elseif ($status === 'failed' || $status === 'requires_payment_method') { $state = 'failed'; }
+            elseif ($status === 'succeeded') {
+              // Paid; the invoice id was not passed (e.g. page reloaded) – find it by the payment.
+              $row = $this->db->where('payment_intent_id', $pi)->where('customer_user_id', $user_id)->get('invoices')->row();
+              if ($row) { $invoice = $row; $state = 'succeeded'; }
+            }
+            if (!$message && !empty($intent->last_payment_error->message)) { $message = (string) $intent->last_payment_error->message; }
+          }
+        } catch (Exception $e) {
+          $state = 'unknown';
+        }
+      }
+    }
+
+    $orders = array();
+    if ($invoice) {
+      $rows = $this->CommonModel->get_order_details_by_invoice($invoice->id);
+      foreach (($rows ? $rows : array()) as $od) {
+        $sub = !empty($od->sub_category) ? $this->CommonModel->get_sub_category_details($od->sub_category) : null;
+        $orders[] = array(
+          'id'       => (int) $od->id,
+          'name'     => !empty($od->order_name) ? (string) $od->order_name : 'Order #' . (int) $od->id,
+          'type'     => !empty($sub->name) ? (string) $sub->name : '',
+          'rush'     => (int) $od->is_rush_order === 1,
+          'rush_fee' => (float) $od->priority_charge,
+          'due'      => !empty($od->due_date) ? (string) $od->due_date : '',
+          'waiting'  => ($od->stage_status === 'pending_for_assign' || $od->stage_status === ''),
+        );
+      }
+    }
+    // Draft that is still waiting (processing / failed): its name, and where to try again.
+    $draft = null;
+    if ($state !== 'succeeded' && $draft_id) {
+      $temp = $this->CommonModel->get_order_temporary_data($draft_id);
+      if ($temp && (int) $temp->customer_user_id === $user_id) { $draft = array('id' => (int) $temp->id, 'name' => (string) $temp->order_name); }
+    }
+
+    $this->load->view('customer_v2/payment_result', array(
+      'state'      => $state,
+      'message'    => $message,
+      'invoice'    => $invoice,
+      'orders'     => $orders,
+      'draft'      => $draft,
+      'subscribed' => $subscribed,
+      'title'      => array('succeeded' => 'Payment successful', 'processing' => 'Payment processing', 'failed' => 'Payment failed', 'unknown' => 'Payment status')[$state] . ' | Printadors',
+    ));
   }
 
   public function order_details(){
