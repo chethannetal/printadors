@@ -124,6 +124,10 @@ if (!function_exists('pt_nav_data')) {
 		$notes    = $user_id ? $CI->CommonModel->get_user_order_notes('order', $user_id) : array();
 		$files    = $user_id ? $CI->CustomerModel->get_requested_additional_pending_final_file_list() : false;
 		$show_cancelled = $is_subscribed || ($user_id && $CI->CustomerModel->get_cancelled_orders());
+		// Shopify-package customers can connect their Shopify store (Shopify controller: shopify/connect).
+		$shopify_limit = $user_id ? $CI->CustomerModel->check_shopify_order_limit($user_id) : array();
+		$is_shopify    = !empty($shopify_limit['is_shopify_package']);
+		$shopify_conn  = $is_shopify ? $CI->CustomerModel->get_connection_by_user($user_id) : null;
 
 		$data = array(
 			'customer'        => $customer,
@@ -139,6 +143,8 @@ if (!function_exists('pt_nav_data')) {
 			'unread_notes'    => $notes ? count($notes) : 0,
 			'file_requests'   => $files ? count($files) : 0,
 			'active'          => pt_active_page(),
+			'is_shopify'      => $is_shopify,
+			'shopify_shop'    => ($shopify_conn && !empty($shopify_conn->shop_domain)) ? (string) $shopify_conn->shop_domain : '',
 		);
 		$data['alert_total'] = $data['approval_count'] + $data['quote_count'] + $data['unread_notes'] + $data['file_requests'];
 		return $data;

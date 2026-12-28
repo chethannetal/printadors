@@ -82,6 +82,35 @@
     if (tr && !e.target.closest('a, button, input, label, select, textarea')) window.location.href = tr.getAttribute('data-href');
   });
 
+  /* ---------- Connect Shopify (Shopify-package customers; partials/topnav.php) ---------- */
+  var shopDlg = $('shopifyDialog');
+  if (shopDlg) {
+    var shopForm = $('shopifyForm'), shopInput = $('shopifyShop'), shopErr = $('shopifyErr');
+    // Same rules as Shopify::normalize_shop_domain / is_valid_shop_domain.
+    var shopDomain = function (v) {
+      v = v.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+      if (v && !/\.myshopify\.com$/.test(v)) v += '.myshopify.com';
+      return /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(v) ? v : '';
+    };
+    document.addEventListener('click', function (e) {
+      if (e.target.closest('[data-shopify-connect]')) {
+        e.preventDefault();
+        setMenu(false);
+        shopErr.hidden = true;
+        if (shopDlg.showModal) shopDlg.showModal(); else window.location.href = shopForm.action;
+        shopInput.focus();
+      }
+      if (e.target.closest('[data-shopify-cancel]')) shopDlg.close();
+    });
+    shopInput.addEventListener('input', function () { shopErr.hidden = true; });
+    shopForm.addEventListener('submit', function (e) {
+      var d = shopDomain(shopInput.value);
+      if (!d) { e.preventDefault(); shopErr.hidden = false; shopInput.focus(); return; }
+      shopErr.hidden = true;
+      shopInput.value = d;
+    });
+  }
+
   /* ---------- dismissible flash messages ---------- */
   document.addEventListener('click', function (e) {
     var x = e.target.closest('[data-dismiss-flash]');

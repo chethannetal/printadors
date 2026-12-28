@@ -54,6 +54,20 @@ $alert_total = (int) $nav['alert_total'];
     <nav class="toplinks" aria-label="Main navigation"><?php echo $render_links(); ?></nav>
     <div class="top-actions">
 
+      <?php if ($nav['is_shopify']) { ?>
+        <?php if ($nav['shopify_shop'] !== '') { ?>
+          <span class="v2-shop-status" title="Connected to <?php echo html_escape($nav['shopify_shop']); ?>">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>
+            <span class="v2-shop-label">Shopify connected</span>
+          </span>
+        <?php } else { ?>
+          <button type="button" class="np-btn np-btn-primary np-sm v2-shop-btn" data-shopify-connect>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+            <span class="v2-shop-label">Connect Shopify</span>
+          </button>
+        <?php } ?>
+      <?php } ?>
+
       <div class="np-notifications" id="ptNotify">
         <button type="button" class="np-notifications-button" aria-haspopup="dialog" aria-expanded="false"
           aria-label="Notifications<?php echo $alert_total ? ', ' . $alert_total . ' new' : ''; ?>">
@@ -98,8 +112,30 @@ $alert_total = (int) $nav['alert_total'];
   </div>
   <nav class="mobile-panel" id="mobilePanel" aria-label="Mobile navigation">
     <?php echo $render_links(); ?>
+    <?php if ($nav['is_shopify'] && $nav['shopify_shop'] === '') { ?>
+      <a href="<?php echo $base; ?>shopify/connect" class="nav-link" data-shopify-connect>Connect Shopify</a>
+    <?php } ?>
     <a href="<?php echo $base; ?>customer/profile_settings" class="nav-link">Profile settings</a>
     <a href="<?php echo $base; ?>logout" class="nav-link logout" data-confirm-logout>Log out</a>
   </nav>
 </header>
 <div class="scrim" id="scrim"></div>
+<?php if ($nav['is_shopify'] && $nav['shopify_shop'] === '') { ?>
+<dialog class="v2-shop-dialog" id="shopifyDialog" aria-labelledby="shopifyDialogTitle">
+  <form method="get" action="<?php echo $base; ?>shopify/connect" id="shopifyForm" novalidate>
+    <h3 id="shopifyDialogTitle">Connect your Shopify store</h3>
+    <p>Connect your store to publish your approved designs to Shopify as products. You’ll be taken to Shopify to approve the connection, then brought back here.</p>
+    <label class="v2-shop-field-label" for="shopifyShop">Shopify store address</label>
+    <div class="v2-shop-input">
+      <input type="text" id="shopifyShop" name="shop" placeholder="your-store" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">
+      <span aria-hidden="true">.myshopify.com</span>
+    </div>
+    <p class="v2-shop-hint">Find it in your Shopify admin under Settings › Domains. Example: <b>your-store.myshopify.com</b></p>
+    <p class="v2-shop-err" id="shopifyErr" role="alert" hidden>Enter your store’s .myshopify.com address, for example your-store.myshopify.com.</p>
+    <div class="v2-shop-actions">
+      <button type="button" class="np-btn np-btn-ghost" data-shopify-cancel>Cancel</button>
+      <button type="submit" class="np-btn np-btn-primary">Continue to Shopify</button>
+    </div>
+  </form>
+</dialog>
+<?php } ?>
