@@ -1962,11 +1962,17 @@ class Customer extends CI_Controller{
       }
     }
     $order_used = !empty($designs) ? $this->CustomerModel->check_is_order_product_created($order_id) : false;
+    // Products can only be created when the customer has a connected Shopify store (shopify_connections, status 1).
+    $shop_connected = (bool) $this->CustomerModel->get_connection_by_user((int) $this->aauth->get_user_id());
     // Same rule as before: a design can become a product when neither it nor the order already is one.
-    foreach ($designs as $k => $d) { $designs[$k]['can_create'] = !$d['has_product'] && !$order_used; }
+    foreach ($designs as $k => $d) { $designs[$k]['can_create'] = $shop_connected && !$d['has_product'] && !$order_used; }
     $data['designs'] = $designs;
     $data['shopify'] = array(
-      'can_create_order' => !empty($designs) && !$any_design_used && !$order_used,
+      'connected'        => $shop_connected,
+      // Shopify-package customer who could create a product here once the store is connected.
+      'needs_connect'    => !$shop_connected && !empty($designs) && !$any_design_used && !$order_used
+                            && $this->_category_package_type($this->CustomerModel->check_shopify_order_limit((int) $this->aauth->get_user_id())) === 'shopify',
+      'can_create_order' => $shop_connected && !empty($designs) && !$any_design_used && !$order_used,
       'order_url'        => ($order_used && !empty($order_used->shopify_product_url)) ? $order_used->shopify_product_url : '',
       'image_urls'       => $image_urls,
     );

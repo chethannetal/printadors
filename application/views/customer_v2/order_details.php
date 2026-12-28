@@ -98,6 +98,8 @@ $data = array('page_css' => array('new-project', 'view-project', 'lightbox', 'bi
                 <a class="np-btn np-btn-primary np-sm" href="<?php echo $e($create_url(array('design_id' => $id, 'entity_type' => 'order', 'design_name' => $o->order_name, 'image_urls' => json_encode($shopify['image_urls']), 'oid' => $id))); ?>"><span aria-hidden="true">＋</span> Create Shopify product</a>
               <?php } elseif ($shopify['order_url']) { ?>
                 <a class="np-btn np-btn-primary np-sm" href="<?php echo $e($shopify['order_url']); ?>" target="_blank" rel="noopener">View product in Shopify <span aria-hidden="true">↗</span></a>
+              <?php } elseif (!empty($shopify['needs_connect'])) { ?>
+                <a class="np-btn np-btn-ghost np-sm" href="<?php echo $base; ?>shopify/connect" data-shopify-connect title="Connect your Shopify store to create products from these designs">Connect Shopify to create products</a>
               <?php } ?>
             </div>
           </div>
