@@ -17,6 +17,7 @@
  * @var array  $selected_outputs
  * @var array  $files       saved attachments: id, file (pt_file_links), description
  * @var string $due         current due date (Y-m-d)
+ * @var bool   $is_shopify  Shopify-package customer: only description + attachments are shown
  */
 $base = base_url();
 $o    = $order_details;
@@ -113,6 +114,7 @@ $data = array('page_css' => array('new-project', 'view-project', 'lightbox', 'bi
           <section class="np-block vp-feature-block" aria-labelledby="detailsTitle">
             <div class="vp-feature-head"><div><h2 id="detailsTitle">Project details</h2></div></div>
             <div class="np-form">
+              <?php if (empty($is_shopify)) { ?>
               <div class="np-field full" data-req="chips">
                 <span class="np-label" id="outLabel">Desired output files<span class="np-req" aria-hidden="true">*</span></span>
                 <span class="np-help">Choose every format you need.</span>
@@ -162,6 +164,7 @@ $data = array('page_css' => array('new-project', 'view-project', 'lightbox', 'bi
                   <p class="np-err" id="fDueErr">Pick a due date on or after <?php echo date('M j, Y', strtotime($min_due)); ?>.</p>
                 </div>
               <?php } ?>
+              <?php } // end: fields not shown to Shopify customers ?>
 
               <div class="np-field full" data-req="rte">
                 <span class="np-label" id="descLabel">Order description<span class="np-req" aria-hidden="true">*</span></span>

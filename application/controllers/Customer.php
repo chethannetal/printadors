@@ -1835,6 +1835,21 @@ class Customer extends CI_Controller{
     if ($rows) { foreach ($rows as $r) { $refs[] = array('file' => pt_file_links($r->path), 'description' => (string) $r->description); } }
     $data['references'] = $refs;
 
+    // ---- rush payment made later from the orders list (customer/make_rush_order) ----
+    // That payment is stored in rush_order_invoices only (orders.priority_charge / total are not changed,
+    // so the order's original invoice stays as paid), so the charge and total shown here include it.
+    $rush_paid = $this->db->select('rush_order_amount, payment_intent_id, date_added')
+      ->where('order_id', $order_id)->where('rush_order_payment_status', 'succeeded')
+      ->order_by('id', 'DESC')->get('rush_order_invoices')->row();
+    $data['rush_payment'] = $rush_paid ? array(
+      'amount' => (float) $rush_paid->rush_order_amount,
+      'date'   => (string) $rush_paid->date_added,
+    ) : null;
+    $data['rush_charge'] = (float) $o->priority_charge + ($rush_paid ? (float) $rush_paid->rush_order_amount : 0);
+    $data['order_total'] = (float) $o->total + ($rush_paid ? (float) $rush_paid->rush_order_amount : 0);
+    // Paid by card but not confirmed yet (bank payments can take a few days; Cronjob finishes them).
+    $data['rush_pending'] = !$rush_paid && in_array((string) $o->rush_order_payment_status, array('processing', 'pending'), true);
+
     // ---- designs / mockups ----
     $designs = array();
     $image_urls = array();
@@ -4461,8 +4476,12 @@ class Customer extends CI_Controller{
     $data['customer_details'] = $this->CustomerModel->get_customer_details();
     $data['order_details'] = $order;
     $data['attachments'] =  $this->CommonModel->get_attachments('order',$order_id);
+    // Shopify-package customers only edit the description and attachments (as on the new-order page).
+    $data['is_shopify'] = !empty($data['customer_details']->user_id)
+      && $this->_category_package_type($this->CustomerModel->check_shopify_order_limit($data['customer_details']->user_id)) === 'shopify';
     if ($_SERVER['REQUEST_METHOD'] == 'POST') {
       $customer_details = $data['customer_details'];
+      $is_shopify = $data['is_shopify'];
       $subscribed = !empty($customer_details->subscribed) && $customer_details->subscribed == 1;
       $order_name = (string) $order->order_name;   // the name is not editable
       $sub_category = (int) $this->input->post('sub_category');
@@ -4482,7 +4501,10 @@ class Customer extends CI_Controller{
       // Required fields (checked in the browser before; now also here).
       $problem = '';
       $chosen = $this->CommonModel->get_sub_category_details($sub_category);
-      if (!array_filter((array) $this->input->post('output_file[]'))) { $problem = 'Choose at least one output file.'; }
+      if ($is_shopify) {
+        if (trim(strip_tags((string) $this->input->post('description'))) === '') { $problem = 'Please describe what you need.'; }
+      }
+      elseif (!array_filter((array) $this->input->post('output_file[]'))) { $problem = 'Choose at least one output file.'; }
       elseif (trim(strip_tags((string) $this->input->post('description'))) === '') { $problem = 'Please describe what you need.'; }
       elseif ($chosen && !empty($chosen->has_sizes) && (trim((string) $this->input->post('width')) === '' || trim((string) $this->input->post('height')) === '' || !in_array($this->input->post('sizes'), array('inches', 'mm', 'feet'), true))) { $problem = 'Enter the width, height and size unit.'; }
       elseif ($subscribed && $chosen && $this->input->post('due_date_by_customer')) {
@@ -4530,6 +4552,12 @@ class Customer extends CI_Controller{
         // 'approval_email' => ((isset($approval_email) && !empty($approval_email)) ? $approval_email : ''),
         // 'approval_phone_no' => ((isset($approval_phone_no) && !empty($approval_phone_no)) ? $approval_phone_no : ''),
       );
+      if ($is_shopify) {
+        // These fields are not on the Shopify form: keep what the order already has.
+        foreach (array('due_date', 'medium', 'width', 'height', 'sizes', 'style', 'orientation', 'output_file') as $keep) {
+          $update_order_data[$keep] = (string) $order->$keep;
+        }
+      }
       $update = $this->CommonModel->update_data($order_id, 'orders', $update_order_data);
       if($update){
 

@@ -86,12 +86,13 @@ $data = array('page_css' => array('new-project', 'view-project', 'lightbox', 'bi
                 <?php if (!empty($o->date_added)) { ?><span><span class="k">Posted</span> <?php echo pt_date($o->date_added); ?></span><?php } ?>
                 <?php if (!empty($o->due_date)) { ?><span><span class="k">Due</span> <?php echo pt_date($o->due_date); ?></span><?php } ?>
                 <?php if (!empty($o->is_rush_order) && $o->is_rush_order == 1) { ?><span class="np-chip vp-chip">Rush order</span><?php } ?>
+                <?php if (!empty($rush_pending)) { ?><span class="np-chip vp-chip">Rush payment processing</span><?php } ?>
               </div>
             </div>
             <div class="v2-hero-actions">
               <?php if ($stage === 'pending_for_assign') { ?>
                 <a class="np-btn np-btn-ghost np-sm" href="<?php echo $base; ?>customer/edit_order?id=<?php echo $id; ?>">Edit order</a>
-                <?php if ($o->is_rush_order != 1) { ?><a class="np-btn np-btn-ghost np-sm" href="<?php echo $base; ?>customer/make_rush_order?id=<?php echo $id; ?>">Rush this order</a><?php } ?>
+                <?php if ($o->is_rush_order != 1 && empty($rush_pending)) { ?><a class="np-btn np-btn-ghost np-sm" href="<?php echo $base; ?>customer/make_rush_order?id=<?php echo $id; ?>">Rush this order</a><?php } ?>
               <?php } ?>
               <?php if ($shopify['can_create_order']) { ?>
                 <a class="np-btn np-btn-primary np-sm" href="<?php echo $e($create_url(array('design_id' => $id, 'entity_type' => 'order', 'design_name' => $o->order_name, 'image_urls' => json_encode($shopify['image_urls']), 'oid' => $id))); ?>"><span aria-hidden="true">＋</span> Create Shopify product</a>
@@ -212,7 +213,7 @@ $data = array('page_css' => array('new-project', 'view-project', 'lightbox', 'bi
                 <span class="np-li-sub">Order #<?php echo $id; ?></span>
               </span>
               <span class="np-li-chips">
-                <?php if (!empty($o->is_rush_order) && $o->is_rush_order == 1) { ?><span class="np-chip vp-chip">Rush<?php echo ((float) $o->priority_charge > 0) ? ' +' . $money($o->priority_charge) : ''; ?></span><?php } ?>
+                <?php if (!empty($o->is_rush_order) && $o->is_rush_order == 1) { ?><span class="np-chip vp-chip">Rush<?php echo ($rush_charge > 0) ? ' +' . $money($rush_charge) : ''; ?></span><?php } ?>
                 <?php if (!empty($o->due_date)) { ?><span class="np-chip vp-chip">Due <?php echo pt_date($o->due_date); ?></span><?php } ?>
               </span>
             </div>
@@ -226,6 +227,8 @@ $data = array('page_css' => array('new-project', 'view-project', 'lightbox', 'bi
                 <?php if ($spec['style']) { ?><div><dt>Style</dt><dd><?php echo $e($spec['style']); ?></dd></div><?php } ?>
                 <?php if ($spec['orientation']) { ?><div><dt>Orientation</dt><dd><?php echo $e($spec['orientation']); ?></dd></div><?php } ?>
                 <div><dt>Rush order</dt><dd><?php echo (!empty($o->is_rush_order) && $o->is_rush_order == 1) ? 'Yes' : 'No'; ?></dd></div>
+                <?php if ($rush_payment) { ?><div><dt>Rush payment</dt><dd><?php echo $money($rush_payment['amount']); ?> paid<?php echo $rush_payment['date'] ? ' on ' . pt_date($rush_payment['date']) : ''; ?></dd></div><?php } ?>
+                <?php if (!empty($rush_pending)) { ?><div><dt>Rush payment</dt><dd>Processing. The order becomes a rush order once the payment clears.</dd></div><?php } ?>
                 <div><dt>Status</dt><dd><?php echo $e($stage_label[0]); ?></dd></div>
                 <div class="wide"><dt>Order description</dt><dd class="vp-rich"><?php echo $spec['description'] !== '' ? $spec['description'] : '<span class="muted">Not set</span>'; ?></dd></div>
                 <div class="wide"><dt>Reference files</dt><dd>
@@ -393,9 +396,9 @@ $data = array('page_css' => array('new-project', 'view-project', 'lightbox', 'bi
             <?php if (!empty($o->date_added)) { ?><div><dt>Posted</dt><dd><?php echo pt_date($o->date_added); ?></dd></div><?php } ?>
             <?php if (!empty($o->due_date)) { ?><div><dt>Due date</dt><dd><?php echo pt_date($o->due_date); ?></dd></div><?php } ?>
             <?php if (!empty($o->designer_name)) { ?><div><dt>Designer</dt><dd><?php echo $e($o->designer_name); ?></dd></div><?php } ?>
-            <?php if ($nav['is_subscribed']) { ?>
-              <div><dt>Rush order charge</dt><dd><?php echo $money($o->priority_charge); ?></dd></div>
-              <div class="total"><dt>Total</dt><dd><?php echo $money($o->total); ?></dd></div>
+            <?php if ($nav['is_subscribed'] || $rush_payment) { ?>
+              <div><dt>Rush order charge</dt><dd><?php echo $money($rush_charge); ?><?php echo $rush_payment ? ' (paid)' : ''; ?></dd></div>
+              <div class="total"><dt>Total</dt><dd><?php echo $money($order_total); ?></dd></div>
             <?php } ?>
           </dl>
           <?php if ($stage === 'pending_for_approval' && !empty($o->approval_link)) { ?>
