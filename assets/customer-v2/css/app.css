@@ -376,3 +376,14 @@ a.od-pill{ text-decoration: none; }
   .v2-shop-label{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .v2-shop-btn, .v2-shop-status{ padding: 8px; }
 }
+
+/* ---------- Design status: "Changes requested" uses a warning colour (order_details.php) ---------- */
+.vp-mockup-decision{ gap:5px; }
+.vp-mockup-decision svg{ width:12px; height:12px; flex:none; }
+.vp-mockup-decision.changes{ --v2-warn:#b4501a; --v2-warn-soft:#fdeadb; background:var(--v2-warn-soft); color:var(--v2-warn); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--v2-warn) 28%, transparent); }
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .vp-mockup-decision.changes{ --v2-warn:#f2a06c; --v2-warn-soft:#3f2618; } }
+:root[data-theme="dark"] .vp-mockup-decision.changes{ --v2-warn:#f2a06c; --v2-warn-soft:#3f2618; }
+/* Keep long design file names and status badges inside the card. */
+.vp-mockup-card-title{ flex-wrap:wrap; row-gap:8px; }
+.vp-mockup-card-title > div{ min-width:0; flex:1 1 160px; }
+.vp-mockup-info h3{ overflow-wrap:anywhere; }

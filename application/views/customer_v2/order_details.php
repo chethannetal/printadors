@@ -136,7 +136,7 @@ $data = array('page_css' => array('new-project', 'view-project', 'lightbox', 'bi
                   <div class="vp-mockup-card-title">
                     <div><span class="vp-file-kicker">DESIGN <?php echo $i + 1; ?><?php echo $d['date'] ? ' · ' . pt_date($d['date']) : ''; ?></span>
                       <h3><?php echo $d['file'] ? $e($d['file']['name']) : 'Design ' . ($i + 1); ?></h3></div>
-                    <?php if ($d['status']) { ?><span class="vp-mockup-decision <?php echo $st[1]; ?>"><?php echo $e($st[0]); ?></span><?php } ?>
+                    <?php if ($d['status']) { ?><span class="vp-mockup-decision <?php echo $st[1]; ?>"><?php if ($st[1] === 'changes') { ?><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 2.5 20h19L12 3.5z"/><path d="M12 10v4.5"/><path d="M12 17.3h.01"/></svg><?php } ?><?php echo $e($st[0]); ?></span><?php } ?>
                   </div>
                   <?php if ($d['remarks']) { ?>
                     <div class="vp-designer-comment"><b>Designer note</b><p><?php echo $e($d['remarks']); ?></p></div>

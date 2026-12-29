@@ -15,49 +15,62 @@
 
 <style type="text/css">
 
+/* Loader shown while the product is being created (submit handler below). */
+#shopifyFormLoader[hidden] { display: none !important; }
 #shopifyFormLoader {
-    display: none;
-}
-
-.shopify-loader-overlay {
     position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-
-    width: 100vw;
-    height: 100vh;
-
-    background: rgba(0, 0, 0, 0.5);
-
+    inset: 0;
     z-index: 999999;
-
     display: flex;
     align-items: center;
     justify-content: center;
+    padding: 20px;
+    background: rgba(23, 25, 35, 0.55);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+    animation: sp-fade .2s ease;
 }
-
-.shopify-loader-box {
-    background: #fff;
-    padding: 30px 40px;
-    border-radius: 8px;
+.sp-loader-box {
+    width: 100%;
+    max-width: 340px;
+    background: var(--panel);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-panel);
+    padding: 28px 26px 24px;
     text-align: center;
-    min-width: 280px;
-    box-shadow: 0 5px 25px rgba(0, 0, 0, 0.3);
 }
-
-.shopify-loader-box .spinner-border {
-    width: 3rem;
-    height: 3rem;
-}
-
-.shopify-loader-box small {
+.sp-spinner {
     display: block;
-    margin-top: 8px;
-    color: #777;
+    width: 44px;
+    height: 44px;
+    margin: 0 auto 16px;
+    border-radius: 50%;
+    border: 4px solid var(--accent-soft);
+    border-top-color: var(--accent);
+    animation: sp-spin .8s linear infinite;
 }
-
+.sp-loader-title { margin: 0; font-size: 16px; font-weight: 700; }
+.sp-loader-text { margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.sp-btn-spinner {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-right: 8px;
+    vertical-align: -2px;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    animation: sp-spin .7s linear infinite;
+}
+body.sp-busy { overflow: hidden; }
+@keyframes sp-spin { to { transform: rotate(360deg); } }
+@keyframes sp-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+    .sp-spinner, .sp-btn-spinner { animation-duration: 2s; }
+    #shopifyFormLoader { animation: none; }
+}
 /* Approved design images (Customer::create_product_page $preview_images) */
 .sp-gallery{ display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:12px; margin:0 0 22px; }
 .sp-thumb{ display:flex; flex-direction:column; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--field-bg); overflow:hidden; text-decoration:none; color:var(--ink-soft); transition:border-color .15s, box-shadow .15s; }
@@ -72,27 +85,14 @@
 
 <body>
 
-<!-- Loader -->
-<div id="shopifyFormLoader">
-    <div class="shopify-loader-overlay">
-        <div class="shopify-loader-box">
-
-            <div class="spinner-border text-primary" role="status">
-                <span class="sr-only">Loading...</span>
-            </div>
-
-            <div class="mt-2">
-                Creating product in Shopify...
-            </div>
-
-            <small>
-                Please wait, do not close this window.
-            </small>
-
-        </div>
+<!-- Loader (shown by the submit handler) -->
+<div id="shopifyFormLoader" role="alertdialog" aria-modal="true" aria-labelledby="spLoaderTitle" aria-describedby="spLoaderText" hidden>
+    <div class="sp-loader-box">
+        <span class="sp-spinner" aria-hidden="true"></span>
+        <p class="sp-loader-title" id="spLoaderTitle">Creating your product in Shopify...</p>
+        <p class="sp-loader-text" id="spLoaderText">This can take up to a minute. Please keep this window open.</p>
     </div>
 </div>
-
 
 <div class="sheet">
 
@@ -1210,7 +1210,8 @@
              * Show loader
              */
 
-            $('#shopifyFormLoader').show();
+            document.getElementById('shopifyFormLoader').hidden = false;
+            document.body.classList.add('sp-busy');
 
 
             /*
@@ -1220,7 +1221,7 @@
             $('#createBtn')
                 .prop('disabled', true)
                 .html(
-                    '<span class="spinner-border spinner-border-sm"></span> Creating...'
+                    '<span class="sp-btn-spinner" aria-hidden="true"></span>Creating...'
                 );
 
 
@@ -1275,6 +1276,14 @@
      */
 
     generateVariants();
+
+
+    window.addEventListener('pageshow', function (e) {
+        if (!e.persisted) { return; }
+        document.getElementById('shopifyFormLoader').hidden = true;
+        document.body.classList.remove('sp-busy');
+        $('#createBtn').prop('disabled', false).text('Create Product');
+    });
 
 })();
 
