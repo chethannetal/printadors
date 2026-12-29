@@ -5955,6 +5955,22 @@ class Customer extends CI_Controller{
           show_error('Invalid entity type.');
       }
 
+      // Approved design images shown on the form (read from the DB, only for the customer's own order).
+      $this->load->helper('portal');
+      $preview_images = array();
+      if ($entity_type === 'order') {
+          $rows = $this->_owned_order($id) ? $this->Ready_design_model->get_approved_designer_design_file((int) $id) : false;
+      } else {
+          $rows = (!empty($design) && !empty($design->entity_id) && $this->_owned_order($design->entity_id)) ? array($design) : false;
+      }
+      foreach ($rows ? $rows : array() as $r) {
+          $f = pt_file_links($r->path);
+          if ($f && $f['is_image'] && $f['view']) {
+              $preview_images[] = array('url' => $f['view'], 'name' => $f['name'],
+                                        'approved' => strtolower((string) $r->approval_status) === 'approved');
+          }
+      }
+
       $data = [
           'entity_type' => $entity_type,
           'design_id'   => $id,
@@ -5962,7 +5978,8 @@ class Customer extends CI_Controller{
           'design'      => isset($design) ? $design : null,
           'image_urls'  => $image_urls,
           'product_url' => $product_url,
-          'order_id' => $order_id
+          'order_id' => $order_id,
+          'preview_images' => $preview_images
       ];
 
       // echo '<pre>';

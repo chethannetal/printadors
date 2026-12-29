@@ -58,6 +58,15 @@
     color: #777;
 }
 
+/* Approved design images (Customer::create_product_page $preview_images) */
+.sp-gallery{ display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:12px; margin:0 0 22px; }
+.sp-thumb{ display:flex; flex-direction:column; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--field-bg); overflow:hidden; text-decoration:none; color:var(--ink-soft); transition:border-color .15s, box-shadow .15s; }
+.sp-thumb:hover, .sp-thumb:focus-visible{ border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); color:var(--ink); text-decoration:none; }
+.sp-thumb-img{ position:relative; aspect-ratio:1/1; background:var(--panel); display:flex; align-items:center; justify-content:center; }
+.sp-thumb img{ width:100%; height:100%; object-fit:contain; display:block; }
+.sp-thumb-badge{ position:absolute; top:6px; left:6px; font-size:11px; font-weight:700; line-height:1; padding:4px 7px; border-radius:999px; background:var(--confirm-soft); color:var(--confirm); }
+.sp-thumb-name{ font-size:12px; padding:7px 9px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-top:1px solid var(--line); }
+.sp-gallery-empty{ font-size:13px; color:var(--muted); border:1px dashed var(--line-strong); border-radius:var(--radius-md); padding:14px; margin:0 0 22px; }
 </style>
 </head>
 
@@ -166,6 +175,31 @@
             >
 
             <input type="hidden" name="order_id" value="<?php echo $order_id; ?>">
+
+
+            <!-- Approved designs -->
+
+            <div class="section-title">
+                <?php $all_ok = !empty($preview_images) && !in_array(false, array_column($preview_images, 'approved'), true);
+                echo (!empty($preview_images) && !$all_ok) ? 'Design image' : ((!empty($preview_images) && count($preview_images) > 1) ? 'Approved designs' : 'Approved design'); ?>
+                <span class="hint">Added to the product as images</span>
+            </div>
+
+            <?php if (!empty($preview_images)) { ?>
+            <div class="sp-gallery">
+                <?php foreach ($preview_images as $img) { ?>
+                <a class="sp-thumb" href="<?php echo html_escape($img['url']); ?>" target="_blank" rel="noopener" title="<?php echo html_escape($img['name']); ?>">
+                    <span class="sp-thumb-img">
+                        <img src="<?php echo html_escape($img['url']); ?>" alt="<?php echo html_escape($img['name']); ?>" loading="lazy">
+                        <?php if ($img['approved']) { ?><span class="sp-thumb-badge">Approved</span><?php } ?>
+                    </span>
+                    <span class="sp-thumb-name"><?php echo html_escape($img['name']); ?></span>
+                </a>
+                <?php } ?>
+            </div>
+            <?php } else { ?>
+            <p class="sp-gallery-empty">No approved design images yet. The product is created without images.</p>
+            <?php } ?>
 
 
             <!-- Product details -->
