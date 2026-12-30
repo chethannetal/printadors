@@ -258,6 +258,7 @@ $data = array('page_css' => array('new-project', 'view-project', 'lightbox', 'bi
           <div class="np-prefs">
             <dl class="vp-grid">
               <div><dt>Is it OK to use AI tools?</dt><dd><?php echo (!empty($o->ai_tool) && $o->ai_tool == 1) ? 'Yes' : 'No'; ?></dd></div>
+              <div><dt>Do you want us to print?</dt><dd><?php echo !empty($o->want_print) ? 'Yes' : 'No'; ?></dd></div>
               <div><dt>Design approval by</dt><dd><?php echo ($o->approval_type === 'customer') ? 'Customer' : 'Myself'; ?></dd></div>
               <?php if ($o->approval_type === 'customer') { ?>
                 <div><dt>Customer email</dt><dd><?php echo $o->approval_email ? '<a href="mailto:' . $e($o->approval_email) . '">' . $e($o->approval_email) . '</a>' : '<span class="muted">Not set</span>'; ?></dd></div>

@@ -117,6 +117,11 @@ $data = array('page_css' => array('new-project', 'lightbox'));
                 <span class="track" aria-hidden="true"></span>
                 <span><b>Is it OK to use AI tools?</b><small>Lets the designer use AI tools on this project.</small></span>
               </label>
+              <label class="np-switch">
+                <input type="checkbox" id="wantPrint" name="want_print" value="1"<?php echo ($draft && !empty($draft['want_print'])) ? ' checked' : ''; ?>>
+                <span class="track" aria-hidden="true"></span>
+                <span><b>Do you want us to print?</b><small>Turn on if you'd like us to print your designs once they're finished.</small></span>
+              </label>
               <fieldset class="np-fs">
                 <legend class="np-label">Does this order require design approval?<span class="np-req" aria-hidden="true">*</span></legend>
                 <div class="np-seg">

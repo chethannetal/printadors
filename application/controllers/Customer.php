@@ -2,6 +2,13 @@
 class Customer extends CI_Controller{
 
   public $config_vars;
+
+  /** One-time "Shopify store setup" add-on offered with Shopify plans (USD, config/shopify_addon.php). */
+  private function _store_setup_fee(){
+    $this->config->load('shopify_addon', FALSE, TRUE);
+    $fee = $this->config->item('shopify_store_setup_fee');
+    return (is_numeric($fee) && $fee > 0) ? (float) $fee : 0.0;
+  }
 	public function __construct()
 	{
   	parent::__construct();
@@ -342,7 +349,7 @@ class Customer extends CI_Controller{
             );
           }
         }
-        $data['draft'] = array('id' => (int) $temp->id, 'order_name' => (string) $temp->order_name, 'ai_tool' => !empty($temp->ai_tool), 'items' => $items);
+        $data['draft'] = array('id' => (int) $temp->id, 'order_name' => (string) $temp->order_name, 'ai_tool' => !empty($temp->ai_tool), 'want_print' => !empty($temp->want_print), 'items' => $items);
       }
     }
 
@@ -718,6 +725,8 @@ class Customer extends CI_Controller{
       $due_date_by_customer = $this->input->post('due_date_by_customer');
 
       $ai_tool = $this->input->post('ai_tool');
+      // "Do you want us to print?" (New order, Order preferences).
+      $want_print = $this->input->post('want_print') ? 1 : 0;
 
       if($order_temporary_id){
         $order_temporary_data = array(
@@ -725,6 +734,7 @@ class Customer extends CI_Controller{
           'priority_total' => $priority_total,
           'grand_total' => $grand_total,
           'ai_tool' => $ai_tool,
+          'want_print' => $want_print,
         );
         $this->CommonModel->update_data($order_temporary_id, 'order_temporary_data', $order_temporary_data);
 
@@ -985,6 +995,7 @@ class Customer extends CI_Controller{
     $data['temp_id'] = $temp_id;
     $data['project'] = $order ? (string) $order->order_name : '';
     $data['ai_tool'] = $order && $order->ai_tool == 1;
+    $data['want_print'] = $order && !empty($order->want_print);
     $data['items'] = $items;
     $data['subscribed'] = $subscribed;
     $data['rush_total'] = $rush_total;
@@ -1078,6 +1089,7 @@ class Customer extends CI_Controller{
             'date_added' => date('Y-m-d H:i:s'),
             'added_by' => $this->aauth->get_user_id(),
             'ai_tool' => ((isset($order_temporary_data->ai_tool) && !empty($order_temporary_data->ai_tool)) ? $order_temporary_data->ai_tool : ''),
+            'want_print' => !empty($order_temporary_data->want_print) ? 1 : 0,
             // 'invoice_id' => $invoice_id
           );
 
@@ -1605,7 +1617,9 @@ class Customer extends CI_Controller{
           'date_added' => date('Y-m-d H:i:s'),
           'added_by' => $this->aauth->get_user_id(),
           'invoice_id' => $invoice_id,
-          'ai_tool' => ((isset($order_temporary_data->ai_tool) && !empty($order_temporary_data->ai_tool)) ? $odtd->order_temporary_data : ''),
+          // Was "? $odtd->order_temporary_data", which saved the draft's id instead of the customer's answer.
+          'ai_tool' => ((isset($order_temporary_data->ai_tool) && !empty($order_temporary_data->ai_tool)) ? $order_temporary_data->ai_tool : ''),
+          'want_print' => !empty($order_temporary_data->want_print) ? 1 : 0,
         );
 
         if(isset($customer_details->subscribed) && !empty($customer_details->subscribed) && ($customer_details->subscribed == 1)){
@@ -3946,10 +3960,33 @@ class Customer extends CI_Controller{
     //     ]);
     // }
 
+    // Optional one-time "Shopify store setup" add-on (Shopify plans only). Charged on its own, like the
+    // first-month top-up in _start_plan_subscription, so the subscription invoice the webhook reads is unchanged.
+    $store_setup_charge = null;
+    $store_setup_fee = $this->_store_setup_fee();
+    $store_setup = ($store_setup_fee > 0 && $this->input->post('store_setup') === '1' && $checkout_package->package_type === 'shopify');
+    if ($store_setup) {
+      try {
+        $store_setup_charge = \Stripe\Charge::create(array(
+          'amount'      => (int) round($store_setup_fee * 100),
+          'currency'    => 'usd',
+          'customer'    => $customer->id,
+          'description' => 'Shopify store setup (with ' . $package_name . ')',
+          'metadata'    => array('package_id' => (string) $checkout_package->id, 'user_id' => (string) $user_id, 'plan' => 'shopify_store_setup'),
+        ));
+      } catch (Exception $e) {
+        $refuse('The Shopify store setup payment did not go through, so no plan was started: ' . $e->getMessage());
+      }
+    }
+
     try{
       // Previously: Subscription::create with the price (and the coupon in 'discounts').
       $stripe_subscription = $this->_start_plan_subscription($customer->id, $checkout_package, $coupon_code, $first_month);
     }catch (Exception $e){
+      // No plan was started, so the store setup is not kept either.
+      if ($store_setup_charge) {
+        try { \Stripe\Refund::create(array('charge' => $store_setup_charge->id)); } catch (Exception $ignore) { }
+      }
       $error = $e->getMessage();
       $this->session->set_flashdata('error', 1);
       $this->session->set_flashdata('message',  "$error");
@@ -4019,6 +4056,18 @@ class Customer extends CI_Controller{
     );
     $this->CommonModel->add_data($data_notification1,'notification');
 
+    if ($store_setup_charge) {
+      $fee = '$' . number_format($store_setup_fee, 2);
+      $this->CommonModel->add_data(array(
+        'entity_id' => 1, 'entity_type' => 'admin', 'status' => 1, 'date_added' => date('Y-m-d H:i:s'),
+        'description' => "Customer $customer_information->first_name paid $fee for Shopify store setup with the $package_name plan (Stripe charge $store_setup_charge->id). Please contact them to set up their store.",
+      ), 'notification');
+      $this->CommonModel->add_data(array(
+        'entity_id' => $this->aauth->get_user_id(), 'entity_type' => 'customer', 'status' => 1, 'date_added' => date('Y-m-d H:i:s'),
+        'description' => "You paid $fee for Shopify store setup. Our team will contact you to set up your store.",
+      ), 'notification');
+    }
+
       $user_data = $this->aauth->get_user($user_id);
       $to = $customer_information->email_id;
       $template_id = $this->aauth->get_system_var('new_subscription_mail');
@@ -4032,7 +4081,7 @@ class Customer extends CI_Controller{
       // $this->aauth->send_transactional_mail($template_id, $to, $attr);
 
       $this->session->set_flashdata('info', 1);
-      $this->session->set_flashdata('message',  'Subscribed  Succesfully!');
+      $this->session->set_flashdata('message', $store_setup_charge ? 'Subscribed successfully! We\'ll contact you to set up your Shopify store.' : 'Subscribed  Succesfully!');
       redirect($back);
     }else{
       $this->session->set_flashdata('error', 1);
@@ -4466,6 +4515,7 @@ class Customer extends CI_Controller{
     $data['designer'] = $designer;
     $data['intro'] = $intro;
     $data['gets_intro'] = $gets_intro;
+    $data['store_setup_fee'] = $this->_store_setup_fee();
     $data['checkout_email'] = !empty($user->email) ? $user->email : '';
     $data['customer_name'] = $customer ? trim($customer->first_name) : '';
     $this->load->view('customer_v2/register_type', $data);

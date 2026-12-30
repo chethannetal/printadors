@@ -59,6 +59,24 @@
   });
   apply();
 
+  /* ---------- Shopify store setup add-on (one-time, added to the amount paid today) ---------- */
+  var money = function (cents) {
+    var n = cents / 100;
+    return '$' + (n % 1 === 0 ? n.toLocaleString('en-US') : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  };
+  function addonCents(form) {
+    var a = form && form.querySelector('input[name="store_setup"]');
+    return (a && a.checked) ? (parseInt(a.getAttribute('data-addon'), 10) || 0) : 0;
+  }
+  function updateDue(form) {
+    var due = form.querySelector('[data-due]'), b = form.querySelector('[data-subscribe]');
+    if (due && b) due.textContent = money((parseInt(b.getAttribute('data-amount'), 10) || 0) + addonCents(form));
+  }
+  document.querySelectorAll('input[name="store_setup"]').forEach(function (a) {
+    a.addEventListener('change', function () { updateDue(a.form); });
+    updateDue(a.form); // a checkbox the browser restored after Back
+  });
+
   /* ---------- subscribe (Stripe Checkout) ---------- */
   var handler = null, pendingForm = null, pendingBtn = null;
   document.addEventListener('click', function (e) {
@@ -81,9 +99,11 @@
       });
     }
     pendingForm = b.closest('form'); pendingBtn = b;
+    var extra = addonCents(pendingForm);
+    var amount = (parseInt(b.getAttribute('data-amount'), 10) || 0) + extra;
     handler.open({
-      name: 'Printadors', description: b.getAttribute('data-label'), panelLabel: 'Pay {{amount}}',
-      amount: parseInt(b.getAttribute('data-amount'), 10) || undefined, currency: 'usd',
+      name: 'Printadors', description: b.getAttribute('data-label') + (extra ? ' + Shopify store setup ' + money(extra) : ''), panelLabel: 'Pay {{amount}}',
+      amount: amount || undefined, currency: 'usd',
       email: cfg.email || undefined, zipCode: false
     });
   });

@@ -40,6 +40,13 @@ class Auth extends CI_Controller
       return ($package && !empty($package->price_id)) ? $package : null;
     }
 
+    /** One-time "Shopify store setup" add-on offered with Shopify plans at signup (USD, config/shopify_addon.php). */
+    private function _store_setup_fee(){
+      $this->config->load('shopify_addon', FALSE, TRUE);
+      $fee = $this->config->item('shopify_store_setup_fee');
+      return (is_numeric($fee) && $fee > 0) ? (float) $fee : 0.0;
+    }
+
     /** First payment of a monthly plan (system variable monthly_first_payment, $50 when not set). */
     private function _monthly_first_payment(){
       $value = $this->aauth->get_system_var('monthly_first_payment');
@@ -462,6 +469,26 @@ class Auth extends CI_Controller
                   //   $is_charge_sucess = 'true';
                   // }
 
+                  // Optional one-time "Shopify store setup" add-on (Shopify plans only). Charged on its own,
+                  // so the subscription invoice the webhook reads is unchanged; refunded if the plan fails to start.
+                  $store_setup_fee = $this->_store_setup_fee();
+                  $store_setup_charge = null;
+                  if ($store_setup_fee > 0 && $this->input->post('store_setup') === '1' && $signup_package->package_type === 'shopify') {
+                    try {
+                      $store_setup_charge = \Stripe\Charge::create(array(
+                        'amount'      => (int) round($store_setup_fee * 100),
+                        'currency'    => 'usd',
+                        'customer'    => $customer->id,
+                        'description' => 'Shopify store setup (with ' . $package_name . ')',
+                        'metadata'    => array('package_id' => (string) $signup_package->id, 'user_id' => (string) $user_id, 'plan' => 'shopify_store_setup'),
+                      ));
+                    } catch (Exception $e) {
+                      $this->session->set_flashdata('error', 1);
+                      $this->session->set_flashdata('message', 'The Shopify store setup payment did not go through, so no plan was started: ' . $e->getMessage() . ' Your account was created. Log in to choose your plan again.');
+                      redirect('register');
+                    }
+                  }
+
                   try{
                     // Monthly plans: first payment is the introductory amount, then the plan price.
                     // Annual plans: full price from the first payment. See _start_signup_subscription().
@@ -474,6 +501,10 @@ class Auth extends CI_Controller
 
                     // ]);
                   }catch (Exception $e){
+                    // No plan was started, so the store setup is not kept either.
+                    if ($store_setup_charge) {
+                      try { \Stripe\Refund::create(array('charge' => $store_setup_charge->id)); } catch (Exception $ignore) { }
+                    }
                     $error = $e->getMessage();
                     $this->session->set_flashdata('error', 1);
                     $this->session->set_flashdata('message',  "$error");
@@ -629,6 +660,18 @@ class Auth extends CI_Controller
                   );
                   $this->CommonModel->add_data($customer_notification,'notification');
 
+                  if ($store_setup_charge) {
+                    $fee = '$' . number_format($store_setup_fee, 2);
+                    $this->CommonModel->add_data(array(
+                      'entity_id' => 1, 'entity_type' => 'admin', 'status' => 1, 'date_added' => date('Y-m-d H:i:s'),
+                      'description' => "Customer $first_name paid $fee for Shopify store setup with the $package_name plan at signup (Stripe charge $store_setup_charge->id). Please contact them to set up their store.",
+                    ), 'notification');
+                    $this->CommonModel->add_data(array(
+                      'entity_id' => $user_id, 'entity_type' => 'customer', 'status' => 1, 'date_added' => date('Y-m-d H:i:s'),
+                      'description' => "You paid $fee for Shopify store setup. Our team will contact you to set up your store.",
+                    ), 'notification');
+                  }
+
                   // $histoty_data = array(
                   //   'entity_id' => $user_id,
                   //   'entity_type' => 'customer',
@@ -669,7 +712,7 @@ class Auth extends CI_Controller
 
                   sleep(5);
                   $this->session->set_flashdata('info', 1);
-                  $this->session->set_flashdata('message',  'Successfully Added!.');
+                  $this->session->set_flashdata('message', $store_setup_charge ? 'Successfully Added!. We\'ll contact you to set up your Shopify store.' : 'Successfully Added!.');
                   redirect('login');
                 }else{
                   $this->session->set_flashdata('error', 1);

@@ -71,6 +71,22 @@ body.sp-busy { overflow: hidden; }
     .sp-spinner, .sp-btn-spinner { animation-duration: 2s; }
     #shopifyFormLoader { animation: none; }
 }
+/* Optional field marker next to a label. */
+.field label .opt { margin-left: 5px; font-weight: 500; color: var(--muted); }
+
+/* Generate Variants: hint above the button; the button is grayed out once variants exist. */
+.sp-gen-hint { margin: 16px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
+.sp-gen-hint + .generate-btn { margin-top: 8px; }
+.generate-btn:disabled,
+.generate-btn:disabled:hover,
+.generate-btn:disabled:active {
+    background: var(--line-strong);
+    color: var(--muted);
+    cursor: not-allowed;
+    filter: none;
+    transform: none;
+}
+
 /* Approved design images (Customer::create_product_page $preview_images) */
 .sp-gallery{ display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:12px; margin:0 0 22px; }
 .sp-thumb{ display:flex; flex-direction:column; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--field-bg); overflow:hidden; text-decoration:none; color:var(--ink-soft); transition:border-color .15s, box-shadow .15s; }
@@ -235,7 +251,7 @@ body.sp-busy { overflow: hidden; }
             <div class="field">
 
                 <label for="shopify_product_description">
-                    Product Description
+                    Product Description<span class="opt">(optional)</span>
                 </label>
 
                 <textarea
@@ -298,7 +314,7 @@ body.sp-busy { overflow: hidden; }
                 <div class="field">
 
                     <label for="shopify_compare_at_price">
-                        Compare-at Price
+                        Compare-at Price<span class="opt">(optional)</span>
                     </label>
 
                     <div class="prefix-field">
@@ -331,7 +347,7 @@ body.sp-busy { overflow: hidden; }
             <div class="field">
 
                 <label for="shopify_quantity">
-                    Quantity
+                    Quantity<span class="req">*</span>
                 </label>
 
                 <input
@@ -404,6 +420,8 @@ body.sp-busy { overflow: hidden; }
 
             <!-- Generate variants -->
 
+            <p class="sp-gen-hint" id="generateHint">Click the <b>Generate Variants</b> button to create the product variants.</p>
+
             <button
                 type="button"
                 class="generate-btn"
@@ -421,7 +439,7 @@ body.sp-busy { overflow: hidden; }
                     <path d="M12 5v14M5 12h14"/>
                 </svg>
 
-                Generate Variants
+                <span id="generateLabel">Generate Variants</span>
 
             </button>
 
@@ -528,7 +546,7 @@ body.sp-busy { overflow: hidden; }
             >
 
                 <label for="shopify_product_type">
-                    Product Type
+                    Product Type<span class="opt">(optional)</span>
                 </label>
 
                 <input
@@ -548,7 +566,7 @@ body.sp-busy { overflow: hidden; }
             >
 
                 <label for="shopify_vendor">
-                    Vendor
+                    Vendor<span class="opt">(optional)</span>
                 </label>
 
                 <input
@@ -1014,12 +1032,37 @@ body.sp-busy { overflow: hidden; }
     }
 
 
-    document
-        .getElementById('generateBtn')
-        .addEventListener(
-            'click',
-            generateVariants
-        );
+    const generateBtn = document.getElementById('generateBtn');
+    const generateHint = document.getElementById('generateHint');
+    const generateLabel = document.getElementById('generateLabel');
+    const HINT_READY = generateHint.innerHTML;
+
+    function setGenerated(done) {
+        generateBtn.disabled = done;
+        generateLabel.textContent = done ? 'Variants Generated' : 'Generate Variants';
+        generateHint.innerHTML = done
+            ? 'Variants created below. Change the sizes or colors to generate them again.'
+            : HINT_READY;
+    }
+
+    generateBtn.addEventListener('click', function () {
+        generateVariants();
+        // Only gray it out when variants were actually created (sizes and colors were filled in).
+        setGenerated(!!variantsBody.querySelector('.size-pill'));
+    });
+
+    [sizesInput, colorsInput].forEach(function (input) {
+        input.addEventListener('input', function () { setGenerated(false); });
+    });
+
+    // All variants deleted: allow generating again.
+    variantsBody.addEventListener('click', function (e) {
+        if (e.target.closest('.v-delete')) {
+            setTimeout(function () {
+                if (!variantsBody.querySelector('.size-pill')) { setGenerated(false); }
+            }, 0);
+        }
+    });
 
 
     /*

@@ -14,6 +14,9 @@
  * the amounts here are what the customer sees.
  * Choosing a plan opens Stripe Checkout (checkout.js) and posts the form to auth/register,
  * as before; register.php copies the chosen package into the hidden fields below.
+ * Shopify plans offer an optional one-time "Shopify store setup" add-on (config/shopify_addon.php):
+ * each Shopify card has two Stripe buttons (plan only / plan + setup) and the checkbox shows one;
+ * the button clicked sets the hidden store_setup field that Auth::register reads.
  */
 $no_of_designer = max(1, min(4, (int) (isset($no_of_designer) ? $no_of_designer : 1)));
 $coupon_code    = isset($coupon_code) ? strtoupper(preg_replace('/\s+/', '', (string) $coupon_code)) : '';
@@ -72,6 +75,9 @@ foreach ($rows as $p) {
 }
 
 $services = $this->CommonModel->list_services();
+$this->config->load('shopify_addon', FALSE, TRUE);
+$store_setup_fee = $this->config->item('shopify_store_setup_fee');
+$store_setup_fee = (is_numeric($store_setup_fee) && $store_setup_fee > 0) ? (float) $store_setup_fee : 0.0;
 $labels = array('application' => 'Application subscription', 'shopify' => 'Shopify subscription');
 ?>
 <section class="plan-step" data-designers="<?php echo $no_of_designer; ?>">
@@ -113,6 +119,16 @@ $labels = array('application' => 'Application subscription', 'shopify' => 'Shopi
     .plan-step .ps-list li.no{color:#8a948e}
     .plan-step .ps-list li.no::before{content:"\2013";color:#b0b8b3}
     .plan-step .ps-buy .stripe-button-el{width:100%}
+    .plan-step .ps-buy[hidden]{display:none!important}
+    .plan-step .ps-addon{display:flex;align-items:flex-start;gap:10px;margin:0 0 12px;padding:12px 13px;border:1px solid #dbe3de;border-radius:12px;background:#f7faf8;cursor:pointer;font-weight:400}
+    .plan-step .ps-addon:has(input:checked){border-color:#1f5c3d;background:#e7f1eb}
+    .plan-step .ps-addon input{flex:none;width:18px;height:18px;margin:2px 0 0;accent-color:#1f5c3d;cursor:pointer}
+    .plan-step .ps-addon input:focus-visible{outline:3px solid #9cc7ad;outline-offset:2px}
+    .plan-step .ps-addon b{display:block;font-size:14px;font-weight:700;line-height:1.35}
+    .plan-step .ps-addon b em{font-style:normal;color:#1f7a4a;white-space:nowrap}
+    .plan-step .ps-addon small{display:block;font-size:12.5px;color:#5b6660;line-height:1.45;margin-top:2px}
+    .plan-step .ps-due{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 12px;font-size:14px;color:#3f4b44}
+    .plan-step .ps-due b{font-size:16px;color:#1d2a22}
     .plan-step .ps-empty{border:1px dashed #cdd6d0;border-radius:16px;padding:28px;text-align:center;color:#5b6660}
     .plan-step .ps-note{margin:20px 0 0;text-align:center;font-size:13px;color:#5b6660}
     @media (max-width:560px){.plan-step h3{font-size:26px}.plan-step .ps-seg span{padding:8px 12px;font-size:14px}}
@@ -126,6 +142,7 @@ $labels = array('application' => 'Application subscription', 'shopify' => 'Shopi
   <input type="hidden" name="package_id">
   <input type="hidden" name="price_id">
   <input type="hidden" name="amount">
+  <input type="hidden" name="store_setup" value="0">
 
   <div class="ps-controls">
     <div class="ps-seg" role="radiogroup" aria-label="Subscription type">
@@ -197,7 +214,23 @@ $labels = array('application' => 'Application subscription', 'shopify' => 'Shopi
           <?php }
         } } ?>
       </ul>
-      <div class="ps-buy d-grid">
+      <?php
+        $with_addon = ($pl['type'] === 'shopify' && $store_setup_fee > 0);
+        $buttons = array(0 => array((int) round($pl['first'] * 100), $checkout_desc));
+        if ($with_addon) {
+          $buttons[1] = array((int) round(($pl['first'] + $store_setup_fee) * 100), $checkout_desc . ' + Shopify store setup ' . $money($store_setup_fee));
+        }
+      ?>
+      <?php if ($with_addon) { ?>
+        <label class="ps-addon">
+          <input type="checkbox" class="ps-addon-toggle">
+          <span><b>Add Shopify store setup <em>+<?php echo $money($store_setup_fee); ?></em></b>
+          <small>One-time charge. Our team sets up your Shopify store for you.</small></span>
+        </label>
+        <p class="ps-due">Due today <b data-due="<?php echo $h($money($pl['first'])); ?>" data-due-addon="<?php echo $h($money($pl['first'] + $store_setup_fee)); ?>"><?php echo $money($pl['first']); ?></b></p>
+      <?php } ?>
+      <?php foreach ($buttons as $addon => $btn) { ?>
+      <div class="ps-buy d-grid" data-addon="<?php echo $addon; ?>"<?php echo $addon ? ' hidden' : ''; ?>>
         <script src="https://checkout.stripe.com/checkout.js"
           class="stripe-button"
           data-key="<?php echo $h(isset($stripe_publishable_key) ? $stripe_publishable_key : ''); ?>"
@@ -206,14 +239,15 @@ $labels = array('application' => 'Application subscription', 'shopify' => 'Shopi
           data-panel-label="Pay {{amount}}"
           data-label="Choose plan"
           data-email="<?php echo $h(isset($email) ? $email : ''); ?>"
-          data-description="<?php echo $h($checkout_desc); ?>"
-          data-amount="<?php echo (int) round($pl['first'] * 100); ?>"
+          data-description="<?php echo $h($btn[1]); ?>"
+          data-amount="<?php echo $btn[0]; ?>"
           data-zip-code="false"
           data-package="<?php echo $h($p->name); ?>"
           data-packageid="<?php echo (int) $p->id; ?>"
           data-priceid="<?php echo $h($p->price_id); ?>"
           data-pamount="<?php echo $h($p->price); ?>"></script>
       </div>
+      <?php } ?>
     </article>
     <?php } ?>
     <?php foreach ($labels as $type => $label) { foreach (array('monthly' => 'Monthly', 'annual' => 'Annual') as $cycle => $cycle_label) { ?>
@@ -242,7 +276,18 @@ $labels = array('application' => 'Application subscription', 'shopify' => 'Shopi
     }
     root.addEventListener('change', function (e) {
       if (e.target.name === 'plan_type' || e.target.name === 'plan_billing') update();
+      if (e.target.classList.contains('ps-addon-toggle')) {
+        var card = e.target.closest('.ps-card'), on = e.target.checked, due = card.querySelector('.ps-due b');
+        card.querySelectorAll('.ps-buy').forEach(function (b) { b.hidden = (b.getAttribute('data-addon') === '1') !== on; });
+        if (due) due.textContent = due.getAttribute(on ? 'data-due-addon' : 'data-due');
+      }
     });
+    // The Stripe button clicked decides whether the setup is bought (read by Auth::register).
+    root.addEventListener('click', function (e) {
+      var buy = e.target.closest('.ps-buy');
+      var field = root.querySelector('input[name="store_setup"]');
+      if (buy && field) field.value = buy.getAttribute('data-addon') === '1' ? '1' : '0';
+    }, true);
     update();
   })();
   $('.coupon_to_upper').keyup(function () { this.value = this.value.toLocaleUpperCase(); });

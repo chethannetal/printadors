@@ -534,6 +534,7 @@
     $('previewProjectName').textContent = $('projectName').value.trim();
     var customer = syncApproval();
     $('previewPreferences').textContent = 'AI tools: ' + ($('aiTools').checked ? 'allowed' : 'not allowed') +
+      ' · Print: ' + ($('wantPrint') && $('wantPrint').checked ? 'yes' : 'no') +
       ' · Approval: ' + (customer ? 'Customer · ' + $('custEmail').value.trim() + ' · ' + $('custPhone').value.trim() : 'Myself');
     $('previewItems').innerHTML = items.map(function (it, i) {
       var q = function (s) { return it.el.querySelector(s); }, s = SUBS[it.subId].sub;

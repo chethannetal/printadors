@@ -158,7 +158,9 @@ class Cronjob extends CI_Controller
             'date_added' => date('Y-m-d H:i:s'),
             'added_by' => ((isset($customer_details->user_id) && !empty($customer_details->user_id)) ? $customer_details->user_id : ''),
             'invoice_id' => $invoice_id,
-            'ai_tool' => ((isset($odtd->ai_tool) && !empty($odtd->ai_tool)) ? $odtd->ai_tool : ''),
+            // ai_tool and want_print are saved on the draft (order_temporary_data), not on its line items.
+            'ai_tool' => (!empty($order_temporary_data->ai_tool) ? $order_temporary_data->ai_tool : ''),
+            'want_print' => !empty($order_temporary_data->want_print) ? 1 : 0,
           );
 
           if(isset($customer_details->subscribed) && !empty($customer_details->subscribed) && ($customer_details->subscribed == 1)){

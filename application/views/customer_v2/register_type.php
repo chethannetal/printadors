@@ -12,6 +12,7 @@
  * @var bool   $gets_intro
  * @var bool   $activating  a plan was just paid; waiting for Stripe's confirmation
  * @var string $publishable_key, $checkout_email, $customer_name
+ * @var float  $store_setup_fee  optional one-time Shopify store setup add-on (Shopify plans), charged in Customer::checkout
  *
  * Subscribe: Stripe Checkout token → POST customer/checkout (package and price are taken from the database there).
  * Pay-as-you-go is no longer offered.
@@ -154,6 +155,16 @@ $data = array('title' => 'Choose your plan | Printadors', 'page_css' => array('n
             <?php } ?>
           </ul>
           <form method="post" action="<?php echo $base; ?>customer/checkout" class="v2-checkout-form">
+            <?php if ($pl['type'] === 'shopify' && $store_setup_fee > 0) { ?>
+              <label class="rt-addon">
+                <input type="checkbox" name="store_setup" value="1" data-addon="<?php echo (int) round($store_setup_fee * 100); ?>">
+                <span class="rt-addon-text">
+                  <b>Add Shopify store setup <em>+<?php echo $money($store_setup_fee); ?></em></b>
+                  <small>One-time charge. Our team sets up your Shopify store for you.</small>
+                </span>
+              </label>
+              <p class="rt-due">Due today <b data-due><?php echo $money($pl['first']); ?></b></p>
+            <?php } ?>
             <input type="hidden" name="package_name" value="<?php echo $h($pl['name']); ?>">
             <input type="hidden" name="package_id" value="<?php echo $pl['id']; ?>">
             <input type="hidden" name="amount" value="<?php echo $h($pl['price']); ?>">

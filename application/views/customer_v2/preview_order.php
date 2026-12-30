@@ -11,6 +11,7 @@
  * @var int    $temp_id
  * @var string $project
  * @var bool   $ai_tool
+ * @var bool   $want_print  "Do you want us to print?"
  * @var array  $items      name, category, outputs[], rush, rush_fee, dimensions, medium, style, orientation, due, description (safe HTML), files[]
  * @var bool   $subscribed
  * @var float  $rush_total
@@ -49,7 +50,7 @@ $data = array('title' => 'Review your order | Printadors', 'page_css' => array('
           <h1 class="vp-title"><?php echo $e($title); ?></h1>
           <p class="np-lede">Check every detail before you <?php echo $subscribed ? 'submit' : 'send it for a quote'; ?>. To change anything, go back to editing. Nothing is lost.</p>
           <p class="np-preview-preferences v2-mt">
-            <?php echo $count; ?> line item<?php echo $count === 1 ? '' : 's'; ?> · AI tools <?php echo $ai_tool ? 'allowed' : 'not allowed'; ?>
+            <?php echo $count; ?> line item<?php echo $count === 1 ? '' : 's'; ?> · AI tools <?php echo $ai_tool ? 'allowed' : 'not allowed'; ?> · <?php echo !empty($want_print) ? 'Print by us' : 'No printing'; ?>
           </p>
         </header>
 
@@ -118,6 +119,7 @@ $data = array('title' => 'Review your order | Printadors', 'page_css' => array('
           <dl class="np-sum-stats">
             <div><dt>Line items</dt><dd><?php echo $count; ?></dd></div>
             <div><dt>AI tools</dt><dd><?php echo $ai_tool ? 'Allowed' : 'Not allowed'; ?></dd></div>
+            <div><dt>Print by us</dt><dd><?php echo !empty($want_print) ? 'Yes' : 'No'; ?></dd></div>
             <?php if ($subscribed) { ?>
               <div><dt>Design work</dt><dd>Included in plan</dd></div>
               <div class="total"><dt>Rush order total</dt><dd><?php echo $money($rush_total); ?></dd></div>

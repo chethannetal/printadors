@@ -1146,6 +1146,7 @@
                                     <div class="card">
                                         <div class="card-body" >
                                             <h6 class="card-title fw-semibold mb-0">Is it ok to use AI tool? : <?php echo ((isset($order_details->ai_tool) && !empty($order_details->ai_tool) && ($order_details->ai_tool == 1)) ? 'Yes' : 'No'); ?></h6>
+                                            <h6 class="card-title fw-semibold mb-0 mt-2">Do you want us to print? : <?php echo (!empty($order_details->want_print)) ? 'Yes' : 'No'; ?></h6>
                                         </div>
                                     </div>
                                     <div class="card" id="comments">
