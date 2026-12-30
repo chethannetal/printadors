@@ -4066,6 +4066,19 @@ class Customer extends CI_Controller{
         'entity_id' => $this->aauth->get_user_id(), 'entity_type' => 'customer', 'status' => 1, 'date_added' => date('Y-m-d H:i:s'),
         'description' => "You paid $fee for Shopify store setup. Our team will contact you to set up your store.",
       ), 'notification');
+      // Saved as a payment so the customer sees it in Subscription payments (the webhook skips charges with no invoice).
+      if ($this->db->where('transaction_id', $store_setup_charge->id)->count_all_results('subscription_payment') == 0) {
+        $this->CommonModel->add_data(array(
+          'user_id'        => $user_id,
+          'date_added'     => date('Y-m-d H:i:s'),
+          'package_name'   => 'Shopify store setup',
+          'package_id'     => $checkout_package->id,
+          'amount'         => $store_setup_charge->amount / 100,
+          'package_amount' => $store_setup_fee,
+          'payment_method' => 'Stripe',
+          'transaction_id' => $store_setup_charge->id,
+        ), 'subscription_payment');
+      }
     }
 
       $user_data = $this->aauth->get_user($user_id);
